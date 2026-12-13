@@ -36,10 +36,10 @@ NM = [("Raw band", "Raw band"), ("Global CQR", "Global CQR"), ("ACI", "ACI"), ("
 pl = []
 for lab, k in NM:
     a, b = S1.loc[k], S2.loc[k]
-    c1 = f"{int(I1.loc[k, 'ours_closer'])}/23" if k in I1.index else "--"
-    c2 = f"{int(I2.loc[k, 'ours_closer'])}/23" if k in I2.index else "--"
+    c1 = f"{int(I1.loc[k, 'ours_closer'])}/{int(I1.loc[k, 'ours_closer_q5'])}" if k in I1.index else "--"
+    c2 = f"{int(I2.loc[k, 'ours_closer'])}/{int(I2.loc[k, 'ours_closer_q5'])}" if k in I2.index else "--"
     bold = (lambda x: f"\\textbf{{{x:.2f}}}") if "ours" in k else (lambda x: f"{x:.2f}")
-    pl.append(f"{lab} & {bold(a.reg_gap_pp)} & {int(a.kupiec_rej_regimes)} & {a.iscore:.4f} & {c1} & "
-              f"{bold(b.reg_gap_pp)} & {int(b.kupiec_rej_regimes)} & {b.iscore:.4f} & {c2} \\\\")
+    pl.append(f"{lab} & {bold(a.reg_gap_pp)} & {bold(a.q5_gap_pp)} & {int(a.kupiec_rej_regimes)} & {a.iscore:.4f} & {c1} & "
+              f"{bold(b.reg_gap_pp)} & {bold(b.q5_gap_pp)} & {int(b.kupiec_rej_regimes)} & {b.iscore:.4f} & {c2} \\\\")
 open("results_lab/T_panel2_rows.tex", "w").write("\n".join(pl) + "\n")
 print("written results_lab/T_sensitivity_rows.tex and results_lab/T_panel2_rows.tex")

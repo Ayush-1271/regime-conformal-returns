@@ -50,18 +50,39 @@ def metrics(P, name, lo, hi, pos):
         if len(kn) >= 20 and kupiec(mis[kn].astype(int), ALPHA)[1] < 0.05:
             rej += 1
     row["reg_gap_pp"] = 100 * np.mean(devs); row["kupiec_rej_regimes"] = rej
+    if T["rv21"].notna().all():                 # neutral metric: five quintiles of RV21 over the evaluation period
+        q = pd.qcut(T["rv21"].values, 5, labels=False, duplicates="drop")
+        d5 = [abs(1 - mis[q == k].mean() - (1 - ALPHA)) for k in np.unique(q) if (q == k).sum() >= 30]
+        row["q5_gap_pp"] = 100 * np.mean(d5)
+    else:
+        row["q5_gap_pp"] = np.nan
     row["kupiec_pooled_p"] = kupiec(mis[no].astype(int), ALPHA)[1]
     _, p_ind, p_cc = christoffersen(mis[no].astype(int), ALPHA)
     row["chr_ind_p"], row["chr_cc_p"] = p_ind, p_cc
     return row
 
 
+def rv21_by_name():
+    """21-day realised volatility (annualised) of each panel series, from the cached closes (neutral quintile metric)."""
+    import run_panel as rp
+    out = {}
+    for name, sym in {**rp.INDICES, **rp.US_STOCKS, **rp.IN_STOCKS}.items():
+        try:
+            c = rp.download(sym)
+            out[name] = np.log(c).diff().rolling(21).std() * np.sqrt(252)
+        except Exception as e:                      # keep going; the quintile column is then NaN for that series
+            print(f"rv21 unavailable for {name}: {e}")
+    return out
+
+
 def per_series(results, backend="gbm"):
     rows = []
+    rv21 = rv21_by_name()
     for d in sorted(glob.glob(f"{results}/*_{backend}")):
         name = os.path.basename(d)[:-(len(backend) + 1)]
         P = pd.read_csv(f"{d}/predictions.csv", parse_dates=["date"]).dropna(subset=["y"]).sort_values("date").reset_index(drop=True)
         pos = np.arange(BURN, len(P))
+        P["rv21"] = rv21[name].reindex(P["date"].values).values if name in rv21 else np.nan
         S = np.maximum(P["q10"].values - P["y"].values, P["y"].values - P["q90"].values)
         sv = np.maximum(P["rv20"].values * np.sqrt(H / 252), 1e-9); sw = np.maximum(P["q90"].values - P["q10"].values, 1e-9)
         q10, q90 = P["q10"].values, P["q90"].values
@@ -87,7 +108,8 @@ def main(results, backend="gbm"):
     sfx = "" if backend == "gbm" else f"_{backend}"
     per.to_csv(f"{results}/per_series{sfx}.csv", index=False)
     ns = per.series.nunique()
-    summ = per.groupby("method").agg(reg_gap_pp=("reg_gap_pp", "mean"), kupiec_rej_regimes=("kupiec_rej_regimes", "sum"),
+    summ = per.groupby("method").agg(reg_gap_pp=("reg_gap_pp", "mean"), q5_gap_pp=("q5_gap_pp", "mean"),
+                                     kupiec_rej_regimes=("kupiec_rej_regimes", "sum"),
                                      iscore=("iscore", "mean"), width=("avg_width", "mean"), coverage=("coverage", "mean"),
                                      chr_ind_rej=("chr_ind_p", lambda x: int((x < .05).sum())),
                                      chr_cc_rej=("chr_cc_p", lambda x: int((x < .05).sum()))).sort_values("reg_gap_pp")
@@ -112,6 +134,7 @@ def main(results, backend="gbm"):
             inf.append({"scope": scope, "n_series": len(dg), "baseline": m, "gap_diff_pp": dg.mean(),
                         "gap_ci_lo": np.percentile(bm, 2.5), "gap_ci_hi": np.percentile(bm, 97.5),
                         "ours_closer": int((dg > 0).sum()), "wilcoxon_p": pw,
+                        "ours_closer_q5": int((o.q5_gap_pp.values - ours.loc[sel].q5_gap_pp.values > 0).sum()),
                         "iscore_gain_pct": di.mean(), "is_ci_lo": np.percentile(bi, 2.5), "is_ci_hi": np.percentile(bi, 97.5)})
     inf = pd.DataFrame(inf); inf.to_csv(f"{results}/panel_inference{sfx}.csv", index=False)
     with open(f"{results}/panel_summary{sfx}.md", "w") as f:

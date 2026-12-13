@@ -4,8 +4,8 @@ panel_bootstrap.py: dependence-aware inference for the 23-series panel.
 The series-level bootstrap in evaluate_panel.py treats the 23 series as independent, but stocks share market-wide
 shocks. Here CALENDAR TIME is resampled instead: a moving-block bootstrap over the union of all trading dates
 (blocks of 20 dates, 2,000 replicates), applied JOINTLY to every series, so cross-sectional correlation and serial
-dependence inside a block are both preserved. Statistic: mean over series of the three-regime gap (and of the
-Winkler interval score); difference = baseline - ours (positive favours ours); bias-centred percentile intervals,
+dependence inside a block are both preserved. Statistics: mean over series of the three-regime gap, of the
+RV21-quintile gap (neutral metric) and of the Winkler interval score; difference = baseline - ours (positive favours ours); bias-centred percentile intervals,
 as in extra_baselines.py.
 
     python panel_bootstrap.py [--backend garch]   -> results_panel/panel_bootstrap_time[_garch].csv
@@ -13,13 +13,14 @@ as in extra_baselines.py.
 import glob, os
 import numpy as np
 import pandas as pd
-from evaluate_panel import norm_c, BURN, H, ALPHA
+from evaluate_panel import norm_c, rv21_by_name, BURN, H, ALPHA
 
 REG, BLOCK, REPS, SEED = ["Low", "Med", "High"], 20, 2000, 0
 
 
 def series_arrays(results="results_panel", backend="gbm"):
     out = {}
+    rv21 = rv21_by_name()
     for d in sorted(glob.glob(f"{results}/*_{backend}")):
         P = pd.read_csv(f"{d}/predictions.csv", parse_dates=["date"]).dropna(subset=["y"]).sort_values("date").reset_index(drop=True)
         pos = np.arange(BURN, len(P))
@@ -39,13 +40,15 @@ def series_arrays(results="results_panel", backend="gbm"):
         yy = y[pos]
         mis = {m: ((yy < lo) | (yy > hi)).astype(float) for m, (lo, hi) in iv.items()}
         isc = {m: (hi - lo) + (2 / ALPHA) * (np.maximum(lo - yy, 0) + np.maximum(yy - hi, 0)) for m, (lo, hi) in iv.items()}
-        out[os.path.basename(d)[:-(len(backend) + 1)]] = dict(date=T["date"].values, reg=T["vol_regime"].values, mis=mis, isc=isc)
+        name = os.path.basename(d)[:-(len(backend) + 1)]
+        q5 = pd.qcut(rv21[name].reindex(T["date"].values).values, 5, labels=False, duplicates="drop")   # neutral metric
+        out[name] = dict(date=T["date"].values, reg=T["vol_regime"].values, q5=q5, mis=mis, isc=isc)
     return out
 
 
 def stat(arrs, uidx, w_all):
     """Mean over series of the 3-regime gap and of the interval score, with date weights w_all (counts)."""
-    gaps, iss = {}, {}
+    gaps, iss, q5g = {}, {}, {}
     for name, a in arrs.items():
         w = w_all[uidx[name]]
         for m in a["mis"]:
@@ -56,8 +59,15 @@ def stat(arrs, uidx, w_all):
                 if wk >= 30:
                     g.append(abs(1 - (w[k] * a["mis"][m][k]).sum() / wk - (1 - ALPHA)))
             gaps.setdefault(m, []).append(100 * np.mean(g))
+            g5 = []
+            for k_ in range(5):
+                k = a["q5"] == k_
+                wk = w[k].sum()
+                if wk >= 30:
+                    g5.append(abs(1 - (w[k] * a["mis"][m][k]).sum() / wk - (1 - ALPHA)))
+            q5g.setdefault(m, []).append(100 * np.mean(g5))
             iss.setdefault(m, []).append((w * a["isc"][m]).sum() / w.sum())
-    return {m: (np.mean(gaps[m]), np.mean(iss[m])) for m in gaps}
+    return {m: (np.mean(gaps[m]), np.mean(iss[m]), np.mean(q5g[m])) for m in gaps}
 
 
 if __name__ == "__main__":
@@ -77,7 +87,7 @@ if __name__ == "__main__":
         idx = (starts[:, None] + np.arange(BLOCK)[None, :]).ravel()[:N]
         s = stat(arrs, uidx, np.bincount(idx, minlength=N).astype(float))
         for m in comps:
-            reps[m].append((s[m][0] - s[base][0], s[m][1] - s[base][1]))
+            reps[m].append((s[m][0] - s[base][0], s[m][1] - s[base][1], s[m][2] - s[base][2]))
     rows = []
     for m in comps:
         a = np.array(reps[m]); d0, d1 = point[m][0] - point[base][0], point[m][1] - point[base][1]
@@ -88,7 +98,10 @@ if __name__ == "__main__":
                      "share_reps_ours_better": float((a[:, 0] > 0).mean()),
                      "iscore_diff": d1,
                      "is_lo": d1 + np.percentile(a[:, 1] - a[:, 1].mean(), 2.5),
-                     "is_hi": d1 + np.percentile(a[:, 1] - a[:, 1].mean(), 97.5)})
+                     "is_hi": d1 + np.percentile(a[:, 1] - a[:, 1].mean(), 97.5),
+                     "q5_baseline_pp": point[m][2], "q5_ours_pp": point[base][2], "q5_diff_pp": point[m][2] - point[base][2],
+                     "q5_lo": point[m][2] - point[base][2] + np.percentile(a[:, 2] - a[:, 2].mean(), 2.5),
+                     "q5_hi": point[m][2] - point[base][2] + np.percentile(a[:, 2] - a[:, 2].mean(), 97.5)})
     R = pd.DataFrame(rows)
     R.to_csv("results_panel/panel_bootstrap_time" + ("" if A.backend == "gbm" else "_" + A.backend) + ".csv", index=False)
     pd.set_option("display.width", 220)
