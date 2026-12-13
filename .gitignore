@@ -32,3 +32,7 @@ bib_metadata.txt
 # never commit secrets
 .env
 *.key
+
+# paper-writing helpers (reference checks), not part of the experiments
+check_dois.py
+bib_metadata.py

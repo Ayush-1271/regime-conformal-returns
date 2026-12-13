@@ -3,6 +3,7 @@
 \usepackage{cite}
 \usepackage{amsmath,amssymb,amsfonts}
 \usepackage{graphicx}
+\usepackage[hyphens]{url}
 \usepackage{textcomp}
 \usepackage{xcolor}
 \usepackage{booktabs}
@@ -420,7 +421,7 @@ Mean coverage was 0.756 for regime-stratified online calibration, 0.750 for glob
 Regime-stratified online conformal calibration is a simple wrapper that makes the interval coverage of quantile forecasters more uniform across volatility regimes at a cost of about 1\% in mean width in the two-market study and about 2\% on a 23-series panel. It has a smaller regime gap than a tuned regime-weighted method in most runs, with a smaller margin on a neutral metric. The same experiments show where uncertainty remains: calibration does not transfer between India and the US, nothing repairs coverage at crash onset, and none of the six forecasters predicts direction. A system that reports these facts, including when it should say ``no call'', is more useful than one that does not. Future work includes panels with the neural forecasters, a shock-aware regime state, forecaster transfer, and the prospective evaluation of the live system.
 
 \section*{Code Availability}
-The code, the per-run prediction files and the scripts that generate every table and figure will be released at \texttt{https://github.com/Ayush-1271/regime-conformal-returns}. Price data come from Yahoo Finance and are subject to its terms, so the repository contains the download code and the processing steps, not a redistribution of the data.
+The code, the per-run prediction files and the scripts that generate every table and figure are available at \url{https://github.com/Ayush-1271/regime-conformal-returns}. Price data come from Yahoo Finance and are subject to its terms, so the repository contains the download code and the processing steps, not a redistribution of the data.
 
 \section*{Acknowledgment}
 The authors thank VIT Bhopal University for support.
