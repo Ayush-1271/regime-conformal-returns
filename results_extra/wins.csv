@@ -1,0 +1,11 @@
+vs,gap_wins,quintile_wins,iscore_wins,runs
+Regime CQR (engine),8,9,12,12
+RWC (regime-tuned),10,9,7,12
+Width-normalised CQR,11,9,3,12
+Vol-normalised CQR,9,8,4,12
+SWC,11,8,3,12
+Global CQR,12,11,5,12
+RWC (paper tuning),10,7,7,12
+TWC,11,8,8,12
+ACI,9,9,12,12
+Raw band,12,11,5,12

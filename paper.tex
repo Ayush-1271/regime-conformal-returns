@@ -1,0 +1,461 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\usepackage{dblfloatfix}
+\usepackage{capt-of}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125em\hbox{X}}}
+
+\begin{document}
+
+\title{Regime-Conditioned Conformal Prediction for Uncertainty-Aware Stock Return Forecasting: A Cross-Market Study on Indian and US Equities}
+
+\author{
+\IEEEauthorblockN{Ayush Ranjan}
+\IEEEauthorblockA{\textit{School of Computing Science and} \\
+\textit{Artificial Intelligence (SCAI), VIT Bhopal University}\\
+Bhopal, Madhya Pradesh, India \\
+ayush.23mip10135@vitbhopal.ac.in}
+\and
+\IEEEauthorblockN{Trapti Sharma}
+\IEEEauthorblockA{\textit{School of Computing Science and} \\
+\textit{Artificial Intelligence (SCAI), VIT Bhopal University}\\
+Bhopal, Madhya Pradesh, India \\
+trapti.sharma@vitbhopal.ac.in}
+}
+
+\maketitle
+
+\begin{abstract}
+Forecasts of stock returns are noisy, so a useful system must report how far they can be trusted. We study whether conformal calibration stratified by volatility regime gives better-calibrated 80\% prediction intervals than global or continuously adapting calibration. Any quantile forecaster is wrapped by an online conformal layer that keeps a separate nonconformity buffer for each of three volatility regimes. In a walk-forward study of 5-day returns on the Nifty~50 and the S\&P~500 (2012--2026) with six forecasters and several calibrators, stratification lowers the mean gap from nominal coverage from 2.59 percentage points (global conformalized quantile regression) and 3.20 (adaptive conformal inference) to 1.58, produces 0 Kupiec rejections in 36 regime cells (against 3 and 5), and is not rejected by the pooled Christoffersen independence or conditional-coverage test in any of 12 runs (global CQR: 2 and 1 rejections), at a cost of about 1\% in mean interval width. Against regime-weighted and scale-normalised baselines its regime gap is smaller in most runs, but the margin shrinks on a neutral quintile metric, interval scores differ by about 1\% or less, and most market-level bootstrap intervals include zero. On 23 further series (three indices, ten US and ten Indian stocks; one forecaster) it has the smaller gap than global CQR in 19 (1.04 against 1.64 pp), with intervals about 2\% wider. Calibration does not transfer between markets, no forecaster shows directional skill, and all methods under-cover in most crash windows, so the system abstains from trend calls when no edge is demonstrated.
+\end{abstract}
+
+\begin{IEEEkeywords}
+conformal prediction, uncertainty quantification, market regimes, stock return forecasting, backtesting, Indian equities
+\end{IEEEkeywords}
+
+\section{Introduction}
+Machine-learning forecasts of stock returns are usually judged by point accuracy, yet the weekly return of a stock index is dominated by noise. A forecast that does not state its own reliability invites over-confidence, which is costly in risk management and in any decision that scales exposure with conviction. Our design goal is simple: market analysis that admits when it does not know.
+
+Conformal prediction offers a distribution-free route to calibrated prediction intervals around any forecaster \cite{vovk2005,lei2018,romano2019}. Its guarantee is marginal and rests on exchangeability, which financial returns violate. Two consequences matter here. First, coverage that is correct on average can hide systematic errors across market states: intervals can be too narrow in some states and too wide in others. Second, exact distribution-free coverage conditional on an arbitrary state is impossible \cite{barber2021limits}, so conditional calibration is necessarily approximate and has to be assessed empirically.
+
+Online conformal methods such as adaptive conformal inference (ACI) \cite{gibbs2021} correct miscoverage after it has occurred and target long-run marginal coverage. Regime-weighted calibration, recently proposed for value-at-risk \cite{schmitt2026}, instead localises calibration ex ante by weighting past errors by recency and similarity of market conditions. A simpler alternative is to stratify: keep one calibration buffer per regime. This is Mondrian conformal prediction \cite{vovk2005} with the regime as the taxonomy. It is not a new algorithm. We test its regime-conditional behaviour against such baselines on two equity indices and a panel of 23 further series, with formal per-regime backtests and a cross-market transfer experiment.
+
+We study this question for 5-day returns on the Nifty~50 (India) and S\&P~500 (US). Our contributions are:
+\begin{enumerate}
+\item An application of regime-stratified (Mondrian) conformal calibration, with continually updated buffers, around any quantile forecaster, together with an abstention mechanism that withholds trend calls when no directional skill is demonstrated.
+\item A walk-forward evaluation of six forecasters and a range of calibrators, including regime-weighted and scale-normalised baselines, on two markets (12 runs, about 3,700 evaluation days each), plus a one-forecaster panel of 23 further series, with Kupiec tests inside each volatility regime and Kupiec and Christoffersen tests on each run's pooled sequence.
+\item A comparison with regime-weighted conformal calibration \cite{schmitt2026}, scale-normalised calibration and ACI, with interval scores and bootstrap intervals, including the cases in which stratification does \emph{not} win.
+\item A cross-market transfer experiment showing that regime calibration is market-specific, and a set of negative results (no directional skill, no gain in crash windows).
+\end{enumerate}
+
+\section{Related Work}
+\textbf{Conformal prediction and conditional validity.}
+Split conformal prediction gives finite-sample marginal coverage under exchangeability \cite{vovk2005,lei2018}; conformalized quantile regression (CQR) adapts interval width to heteroscedasticity \cite{romano2019}. Mondrian conformal predictors calibrate separately within categories of a taxonomy and are valid within each category under exchangeability \cite{vovk2005,vovk2012}. Exact conditional coverage cannot be achieved without assumptions \cite{barber2021limits}; relaxed group-conditional guarantees are available \cite{gibbs2023cond}. A general introduction is given in \cite{angelopoulos2021}.
+
+\textbf{Time series.}
+Conformal methods for dependent data include ensemble-based intervals \cite{xu2021}, analysis beyond exchangeability \cite{barber2023}, and online methods that update the miscoverage level from feedback: ACI \cite{gibbs2021}, and its extensions for time series \cite{zaffran2022}. These provide long-run marginal coverage under arbitrary shift but do not target stability within states.
+
+\textbf{Finance.}
+Temporal conformal prediction (TCP) \cite{aich2025} gives rolling conformal return intervals using a zero-truncated CQR score, evaluates ten forecasting methods on thirteen financial series at 95\% nominal coverage, and argues that coverage should be judged together with interval scores and tail diagnostics. Regime-weighted conformal calibration (RWC) \cite{schmitt2026} calibrates one-sided value-at-risk bounds with weights that combine exponential decay and a Gaussian kernel on realised volatility and mean absolute return, evaluated at the 99\% and 97.5\% levels on a US equity index and sixteen US equity portfolios. Regime-switching dynamics are classical \cite{hamilton1989}, as are GARCH models \cite{bollerslev1986,bollerslev1987}. Interval and VaR backtests are standard \cite{kupiec1995,christoffersen1998}. Recent studies use conformal calibration for real-time value-at-risk estimation from a quantile regression forest \cite{wang2026}, and compare four adaptive conformal inference algorithms with GARCH and range-based benchmarks for the value at risk of about 4,000 crypto-assets \cite{fantazzini2024}. Further recent work, cited here as context without building on its methods, concerns value-at-risk with conformal prediction \cite{ivancevic2026}, temporal conformal prediction for an equity market \cite{seabe2026}, regime-weighted conformal prediction on rubber prices \cite{pinitjitsamut2026} and online conformal ensembles under distribution shift \cite{shahbazi2026}. Much of the deep-learning literature on equity forecasting, for example LSTM models \cite{fischer2018}, reports point-forecast accuracy; the studies on Indian equities that we reviewed did not quantify calibrated uncertainty.
+
+\section{Method}
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[box/.style={draw, rounded corners=2pt, align=center, font=\scriptsize, minimum height=9mm, inner sep=3pt, fill=gray!8}, >=Stealth, node distance=5mm]
+\node[box] (data) {Daily prices\\Nifty 50, S\&P 500};
+\node[box, right=of data] (feat) {Time-aligned\\features};
+\node[box, right=of feat] (fc) {Quantile forecaster\\$\hat q_{0.1},\hat q_{0.5},\hat q_{0.9}$};
+\node[box, right=of fc] (reg) {Regime label\\(volatility tercile)};
+\node[box, right=of reg, fill=green!12] (cal) {Per-regime conformal\\buffer, correction $c$};
+\node[box, right=of cal] (out) {Interval, P(up),\\abstain / warn};
+\draw[->] (data)--(feat); \draw[->] (feat)--(fc); \draw[->] (fc)--(reg); \draw[->] (reg)--(cal); \draw[->] (cal)--(out);
+\node[box, below=7mm of cal, fill=blue!8, text width=4.2cm] (res) {Outcome known after 5 days:\\score $\rightarrow$ buffer of its regime};
+\node[box, below=7mm of fc, fill=blue!8, text width=3.6cm] (ret) {Retrain every 126 days\\(expanding window)};
+\draw[->] (out.south) |- (res.east);
+\draw[->] (res.west) -- (ret.east);
+\draw[->] (ret.north) -- (fc.south);
+\draw[->] (res.north) -- (cal.south);
+\end{tikzpicture}
+\caption{Architecture. Forecast origins use only information available at the close of day $t$; the other market enters through a time-zone-safe lag. Scores enter the calibration buffers only once the 5-day outcome is known.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Setting and forecasters}
+At the close of trading day $t$ we forecast the 5-day log return $y_t=\log(P_{t+5}/P_t)$ of the target index. Every forecaster outputs three quantiles $\hat q_{0.1},\hat q_{0.5},\hat q_{0.9}$ trained with the pinball loss \cite{koenker1978}. Inputs are the day's return and four lags, 20-day realised volatility, the other market's most recent \emph{completed} return and volatility, and a rolling 60-day cross-market correlation. For the Indian target the US value is the last US close strictly before the NSE close; for the US target the same-date Indian close is already available. Six forecasters are used: gradient-boosted quantile trees (GBM) \cite{pedregosa2011}; GARCH(1,1) with Student-$t$ innovations \cite{bollerslev1986,bollerslev1987}, with quantiles of the 5-day return taken from 400 simulated paths; an LSTM \cite{hochreiter1997}; a CNN with one Transformer encoder layer \cite{vaswani2017}; an ensemble of GBM and GARCH; and an ensemble of all four. The neural models read a 30-day window and are fine-tuned from the previous weights at each retraining. Ensembles average the quantiles with weights proportional to the inverse cube of each member's recent pinball loss, tracked per regime and shrunk toward the global weights.
+
+\subsection{Regime definition}
+The regime at origin $t$ is the tercile of the 20-day realised volatility $\mathrm{rv}_t$ (annualised) relative to the training window: Low, Medium or High. Cut-offs are refitted at every retraining. Because $\mathrm{rv}_t$ is known at forecast time, it is a legitimate conditioning variable. A second stratification adds a binary cross-market correlation state (Regime$\times$coupling).
+
+\subsection{Regime-stratified online conformal calibration}
+With $\alpha=0.2$ the target is an 80\% interval. For a resolved forecast $i$ the CQR score is
+\begin{equation}
+s_i=\max\{\hat q_{0.1}(i)-y_i,\; y_i-\hat q_{0.9}(i)\},
+\end{equation}
+and the calibrated interval is $[\hat q_{0.1}-c_t,\ \hat q_{0.9}+c_t]$. The correction $c_t$ is the $\lceil (n+1)(1-\alpha)\rceil/n$ empirical quantile of the scores in the buffer of the current regime, which holds the most recent 750 resolved scores of that regime; if the regime buffer has fewer than 60 scores, the pooled buffer is used. The buffer of regime $r$ is updated whenever the 5-day outcome of a forecast made in regime $r$ becomes known. A \emph{static} variant freezes the buffers at the last retraining.
+
+\subsection{Continual learning protocol}
+Every 126 trading days the forecaster and the regime cut-offs are refitted on an expanding window of labelled data. The most recent 250 labelled days are held out as the calibration seed and are never used for fitting, with a 5-day embargo between the training and calibration rows. Between retrainings only the buffers change.
+
+\subsection{Direction gate and abstention}
+Trend calls are issued only when evidence supports them. A probability of an up-move is obtained by Platt scaling of $\hat q_{0.5}$ divided by the width of the raw band, fitted on the calibration rows. It is used only if, over at least 100 resolved forecasts, its Brier score beats the best constant forecast by a margin of 0.008; otherwise the system reports the base rate and ``no call''. A strong call additionally requires the calibrated interval to exclude zero. Fig.~\ref{fig:card} shows the resulting forecast card, which states the assumptions, the regime's recent coverage and a warning when that coverage falls more than 5 points below target.
+
+\subsection{Evaluation protocol}
+We report empirical coverage, mean interval width and the gap $|{\rm coverage}-0.8|$ within each regime. Coverage within each regime is tested with Kupiec's unconditional-coverage test \cite{kupiec1995}. Because consecutive 5-day returns overlap, tests use every fifth forecast (non-overlapping). Christoffersen's independence and conditional-coverage tests \cite{christoffersen1998} need a contiguous, time-ordered violation sequence, so they are applied to the pooled non-overlapping sequence of each run (733 forecasts for India, 751 for the US) and not within regimes, where the subsequences are not contiguous. All tests use the 5\% level.
+
+\section{Experimental Setup}
+\textbf{Data.} Daily closes of the Nifty~50 and S\&P~500 from 1 October 2007 to 11 December 2026 were obtained from Yahoo Finance. The walk-forward evaluation starts on 3 January 2012 and contains 3,664 labelled days for India and 3,753 for the US (733 and 751 non-overlapping), with 30 retrainings per run. Under the training-window terciles, the evaluation days fall into Low/Medium/High regimes in the proportions 66/22/12\% for India and 49/30/22\% for the US.
+
+\textbf{Data handling.} The series are the Yahoo Finance tickers \texttt{\^{}NSEI} (Nifty~50) and \texttt{\^{}GSPC} (S\&P~500), daily closing index levels, stored once as a local snapshot so that all runs use identical data. Dates with a missing close are dropped; nothing is interpolated, and each market keeps its own trading calendar. The other market's return is attached by a backward as-of join (strictly earlier date for India, same or earlier date for the US), so after a holiday the last completed session is carried forward. The 60-day correlation uses dates on which both markets traded and is lagged by one day. Rows without a full 60-day window are dropped, and the last five rows have no label until their outcome is known. Volatility is the standard deviation of 20 daily log returns, annualised by $\sqrt{252}$.
+
+\textbf{Periods.} Each run is fitted on data from 1 October 2007 and starts forecasting on 3 January 2012 (initial walk-forward evaluation), refitting every 126 trading days (30 retrainings per run). The tables on calibration by regime, per forecaster, stress windows and direction use this whole period. Only the comparison with regime-weighted calibration splits it: the weights, window and bandwidth of the RWC variants are tuned on a validation period (2013 to 31 December 2015, after a 250-day burn-in) and then frozen for the test period 2016 onward, on which Table~\ref{tab:base} is computed. Our own method has no parameters tuned in that comparison.
+
+\textbf{Implementation details.} \emph{GBM:} one scikit-learn \texttt{HistGradientBoostingRegressor} per quantile with the quantile loss, 150 iterations, learning rate 0.05, maximum depth 3, at least 40 samples per leaf, on the nine features, with returns scaled to percent. \emph{GARCH-$t$:} the \texttt{arch} package, constant mean, GARCH(1,1), Student-$t$ innovations, maximum likelihood on daily percent returns of the target index; parameters are re-estimated at each retraining and then fixed, and quantiles come from 400 simulated 5-day paths. \emph{Neural models:} inputs are the last 30 days of five standardised channels (own return, other-market return, the two 20-day volatilities, 60-day correlation). The LSTM has one layer with 32 hidden units and a dropout (0.1) before a linear layer with three outputs. The CNN-Transformer has two 1-D convolutions (kernel 3, 32 channels, GELU), one Transformer encoder layer (32 dimensions, 2 heads, feed-forward width 64, dropout 0.1), mean pooling over time and a linear layer with three outputs. Both use the pinball loss, Adam with learning rate $10^{-3}$, batch size 64 and 25 epochs at the first fit; at each retraining they continue from the previous weights for 6 epochs at one third of the learning rate. There is no early stopping or validation-based selection. Quantiles are sorted to prevent crossing. \emph{Ensembles:} weights proportional to the inverse cube of each member's mean pinball loss over its last 250 resolved forecasts, with regime-specific weights used (shrunk halfway to the global weights) once a regime has at least 40 such forecasts.
+
+\textbf{Seeds and runs.} A run is one market--forecaster pair walked forward over the whole period. GBM uses \texttt{random\_state}=0; the neural models set the PyTorch seed to 0 at every fit; the GARCH simulations draw standardised $t$ innovations from a generator with fixed seed 12345 at each prediction call. Each run uses a single seed, so seed-to-seed variation was not measured. \emph{Software environment} (the project's virtual environment): Python 3.13.3, NumPy 2.5.5, pandas 3.1.2, SciPy 1.18.1, scikit-learn 1.10.0, PyTorch 2.15.0, \texttt{arch} 9.0.0 and \texttt{yfinance} 1.8.0; the requirements file does not pin versions. The fixed seeds are meant to make runs repeatable under this setup; they do not establish robustness across random initialisations.
+
+\textbf{Calibrators.} Raw (uncorrected) quantile band; global CQR with the same rolling buffer of 750 scores; ACI \cite{gibbs2021} with step size 0.01 on the global buffer; regime-stratified calibration (static and online); and regime$\times$coupling. For comparison with RWC we implemented sliding-window (SWC), time-weighted (TWC) and regime-weighted (RWC) conformal calibration following \cite{schmitt2026}: weights $e^{-\lambda(t-i)}\exp(-\|z_i-z_t\|^2/2h^2)$ with $z=(\mathrm{RV}_{21},\mathrm{MAR}_5)$ standardised on pre-2012 data, the corrected weighted quantile level $\min\{1,(1-\alpha)(1+1/W_t)\}$, and an effective-sample-size floor of 30. Window, decay and bandwidth are tuned on 2013--2015 over grids $\{250,500,750\}$, $\{0,0.002,0.005,0.01,0.02\}$ and $\{0.25,0.5,1,2,\infty\}$ with the validation objective of \cite{schmitt2026}, and also (``regime-tuned'') directly on the regime gap; they are then frozen for 2016 onward. Our own method is not tuned. In this comparison (Tables~\ref{tab:base} and~\ref{tab:norm}) our method is recomputed under the same protocol as the baselines: the calibration set is the same-regime scores among the 750 most recent resolved rows, with all scores in that window used if fewer than 60 qualify. The engine version of Section~III-C, whose regime buffer holds the 750 most recent same-regime scores, gives on the same test period a regime gap of 1.26 pp, a quintile gap of 2.07 pp and an interval score of 0.0787; it is still closer to 80\% than the other calibrators on the regime gap, but its margin over regime-tuned RWC on the quintile metric is small (2.07 against 2.21 pp). Because the original method calibrates one-sided bounds at the 99\% and 97.5\% levels, our two-sided 80\% setting is an adaptation: the CQR score $s_i$ is the nonconformity score and the weighted quantile gives the symmetric correction $c_t$, so that every calibrator wraps the same frozen forecasts. The effective-sample floor of 30 and the 250-day window of the stability term in the tuning objective are our own choices. We widened the tuning grid after a first run in which the best values sat on its edge; the widened grid did not improve the baseline's test performance.
+
+\section{Results}
+\subsection{Calibration within regimes}
+Pooled over regimes all methods reach about 80\% coverage (regime-stratified online: 0.805; global CQR: 0.803), so pooled coverage hides the differences. Table~\ref{tab:regime} and Fig.~\ref{fig:cov} show coverage by regime. Global methods tend to under-cover calm periods and over-cover or under-cover turbulent ones depending on the forecaster; ACI over-covers High-volatility days in India (0.85) at the price of wider intervals. Regime-stratified online calibration gives a mean gap of 1.58 pp over the 36 model/market/regime cells, against 2.59 for global CQR, 3.20 for ACI and 4.03 for the raw band. It records 0 Kupiec rejections in 36 cells, compared with 3 (global CQR), 5 (ACI) and 12 (raw). It is closer to 80\% than global CQR in 28 of 36 cells (one-sided sign test $p\approx 0.0006$; cells are correlated, so this is exploratory), including 10 of 12 in the High regime. Rolling coverage (Fig.~\ref{fig:roll}) moves widely for both global and regime calibration but stays inside the sampling band expected for about 24 independent observations, and the two curves are close: the advantage of stratification lies in coverage \emph{within} regimes, not in time-varying marginal coverage. The static variant ($2.36$ pp) is worse than the online one, supporting continual buffer updates, and adding the correlation state does not help ($1.95$ pp).
+
+\textbf{Pooled Christoffersen tests.} Table~\ref{tab:chr} counts, over the 12 runs, the rejections of the Kupiec, Christoffersen independence and Christoffersen conditional-coverage tests on each run's pooled non-overlapping sequence. The raw band is rejected on conditional coverage in 4 runs (3 on unconditional coverage, 2 on independence). Global CQR shows clustered violations in 2 runs (independence) and is rejected on conditional coverage in 1. Online regime calibration and ACI are not rejected by any of the three tests in any run. With 12 correlated runs at the 5\% level about 0.6 rejections are expected by chance, so one or two rejections for global CQR are suggestive, not conclusive. Pooled tests do not replace the per-regime tests above, because violations in different regimes can offset each other.
+
+\begin{table}[t]
+\caption{Pooled backtests on the non-overlapping sequence of each run: number of runs (out of 12) rejected at the 5\% level.}
+\label{tab:chr}
+\centering\footnotesize
+\begin{tabular}{lccc}
+\toprule
+Calibrator & Kupiec & Independence & Cond. coverage \\
+\midrule
+Raw quantile band & 3 & 2 & 4 \\
+Global CQR (rolling) & 0 & 2 & 1 \\
+ACI & 0 & 0 & 0 \\
+Regime CQR (static) & 0 & 2 & 0 \\
+Regime CQR (online) & 0 & 0 & 0 \\
+Regime$\times$coupling (online) & 0 & 1 & 1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Run-level analysis.} The 36-cell sign test above treats cells as independent, which they are not. At run level, taking for each run the mean gap over its three regimes, regime-stratified online calibration is closer to 80\% than global CQR in 12 of 12 runs (mean reduction 1.02 pp, bootstrap 95\% interval 0.66--1.38; Wilcoxon signed-rank $p=0.0002$) and closer than ACI in 9 of 12 runs (mean reduction 1.63 pp, interval 0.73--2.46; Wilcoxon $p=0.005$; sign test $p=0.07$). Against global CQR the gain is 1.32 pp in India and 0.71 pp in the US, with all six runs of each market in favour. The six runs of one market share a single price history, so the effective number of independent units is closer to two than to twelve, and we read these $p$-values as exploratory, not confirmatory.
+
+
+Intervals are marginally wider than global CQR: the regime-to-global width ratio averages 1.020, 0.991 and 1.011 in the Low, Medium and High regimes, whereas ACI is 1.116 times as wide as global CQR in High volatility. Pooled over the 12 runs, the mean width is 0.0536 against 0.0531 for global CQR (+1.0\%; the per-run ratio averages 1.010 and never exceeds 1.023).
+
+\begin{table*}[t]
+\caption{Coverage by volatility regime (nominal 0.80; mean over six forecasters). Gap: mean absolute deviation from 0.80 in percentage points over all 36 model/market/regime cells; Kupiec: rejections at 5\% out of 36 cells.}
+\label{tab:regime}
+\centering\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l ccc ccc c c}
+\toprule
+ & \multicolumn{3}{c}{India (Nifty 50)} & \multicolumn{3}{c}{US (S\&P 500)} & & \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & Low & Med & High & Low & Med & High & Gap (pp) & Kupiec rej. \\
+\midrule
+Raw & 0.809 & 0.837 & 0.812 & 0.825 & 0.776 & 0.739 & 4.03 & 12/36 \\
+Global CQR & 0.792 & 0.835 & 0.818 & 0.801 & 0.820 & 0.775 & 2.59 & 3/36 \\
+ACI & 0.774 & 0.841 & 0.850 & 0.776 & 0.817 & 0.825 & 3.20 & 5/36 \\
+Regime (static) & 0.807 & 0.838 & 0.805 & 0.815 & 0.820 & 0.767 & 2.36 & 3/36 \\
+\textbf{Regime (online)} & \textbf{0.800} & \textbf{0.833} & \textbf{0.801} & \textbf{0.807} & \textbf{0.811} & \textbf{0.779} & \textbf{1.58} & \textbf{0/36} \\
+Regime $\times$ coupling & 0.798 & 0.832 & 0.807 & 0.804 & 0.815 & 0.775 & 1.95 & 1/36 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{paper_assets/figures/F1_coverage_by_regime.pdf}
+\caption{Empirical coverage by volatility regime. Bars: mean over the six forecasters; whiskers: minimum and maximum. The dashed line is the 80\% target.}
+\label{fig:cov}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{paper_assets/figures/F3_rolling_coverage.pdf}
+\caption{Rolling 120-day coverage for the GBM+GARCH ensemble. The shaded band is the approximate 95\% sampling range for about 24 independent observations; grey areas mark the COVID-19 crash and the 2022 bear market.}
+\label{fig:roll}
+\end{figure*}
+
+\subsection{Per-forecaster results}
+The mean regime gap is lower with stratification than with global calibration in all 12 runs, but the benefit is not uniform (Table~\ref{tab:model}). It is largest for the CNN-Transformer in the US (3.76 to 1.51 pp) and for the GARCH-based models in India (for GARCH-t, 3.57 to 2.03 pp), and negligible where global calibration is already close to nominal, for example the GBM+GARCH ensemble in the US (1.29 to 1.24 pp). The ensemble weights stay close to uniform (0.20--0.29 per member in every regime), so the ensembles behave like simple averages and do not show regime specialisation.
+
+\begin{table}[t]
+\caption{Mean gap from 80\% coverage (pp) over the three regimes, global CQR versus regime-stratified online calibration.}
+\label{tab:model}
+\centering\footnotesize
+\begin{tabular}{l cc cc}
+\toprule
+ & \multicolumn{2}{c}{India} & \multicolumn{2}{c}{US} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Forecaster & Global & Regime & Global & Regime \\
+\midrule
+GBM & 2.65 & 1.44 & 1.61 & 1.10 \\
+GARCH-t & 3.57 & 2.03 & 1.78 & 1.25 \\
+LSTM & 1.80 & 1.10 & 2.12 & 1.54 \\
+CNN-Transformer & 4.12 & 2.82 & 3.76 & 1.51 \\
+Ensemble (GBM+GARCH) & 3.54 & 1.99 & 1.29 & 1.24 \\
+Ensemble (4 models) & 3.21 & 1.57 & 1.65 & 1.33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison with regime-weighted conformal calibration}
+Table~\ref{tab:base} compares the calibrators on the test period 2016--2026 using the same frozen forecasts. On the three-regime gap, regime stratification (1.07 pp) is smaller than regime-tuned RWC (1.98), RWC tuned with the paper's objective (2.79), TWC (2.83), SWC (2.60), global CQR (2.64) and ACI (3.19). Stratification has the smaller gap in 10 of 12 runs against regime-tuned RWC, 10 against RWC with the paper's tuning, 11 against TWC and 11 against SWC. The two RWC variants are 4--5\% wider.
+
+This metric is aligned with our stratification, so we also use Schmitt's volatility-quintile metric, in which the quintiles are defined on a different volatility measure. There the advantage over regime-tuned RWC narrows (1.82 versus 2.21 pp; 9 of 12 runs) and is not distinguishable from RWC with the paper's tuning (7 of 12 runs); it remains clear against global CQR (11 of 12). The gain concentrates in India (regime gap 0.81 against 2.39 pp; stratification wins 6 of 6 runs) and is small in the US (1.34 against 1.56; 4 of 6 runs). Note that RWC was proposed for one-sided bounds at the 99\% and 97.5\% levels, where tail data are scarce and smoothing may matter more; our results concern central 80\% intervals.
+
+\begin{table}[t]
+\caption{Calibrators on the test period (2016 onward), mean over 12 runs. Gap: three volatility regimes; Quint.: five RV$_{21}$ quintiles; both in pp (mean and worst). Kupiec: rejections out of 36 regime cells. Width relative to ours.}
+\label{tab:base}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l cc cc c c}
+\toprule
+ & \multicolumn{2}{c}{Regime gap} & \multicolumn{2}{c}{Quint. gap} & & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Method & Mean & Worst & Mean & Worst & Kup. & Width \\
+\midrule
+SWC & 2.60 & 4.40 & 2.79 & 5.89 & 4 & 1.01 \\
+TWC & 2.83 & 4.37 & 2.87 & 5.26 & 3 & 1.04 \\
+RWC (paper tuning) & 2.79 & 4.57 & 2.78 & 5.35 & 3 & 1.05 \\
+RWC (regime-tuned) & 1.98 & 3.38 & 2.21 & 4.47 & 0 & 1.04 \\
+Global CQR & 2.64 & 4.23 & 2.67 & 5.53 & 3 & 1.01 \\
+ACI & 3.19 & 4.49 & 3.10 & 6.04 & 6 & 1.05 \\
+\textbf{Regime (ours)} & \textbf{1.07} & \textbf{1.96} & \textbf{1.82} & \textbf{3.67} & \textbf{0} & \textbf{1.00} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cross-market transfer}
+To test whether calibration learned in one market serves the other, we re-calibrate each target market with width-normalised scores from (i) its own history, (ii) the other market only, or (iii) both, using regimes defined relative to each market, or on a common volatility scale (one with cut-offs fixed on 2008--2011 data, one recomputed daily from pooled history without look-ahead). Table~\ref{tab:transfer} shows that own-market regime calibration is best under every labelling (gap 1.39 and 1.22 pp for India and the US with relative regimes; 1.16 and 1.17 with the balanced common scale). Using the other market alone raises the gap to 3.12 (India) and 5.58 pp (US) on the common scale, with 4 and 7 Kupiec rejections out of 18 cells (none for own-market calibration). Own calibration beats other-market calibration in 32 of 36 model/regime comparisons. The failure is asymmetric: with US scores, India's High-volatility coverage is 0.85; with Indian scores, the US's is 0.71. Pooling both markets does not rescue the result (1.64 and 2.90 pp), except in one case: with fixed common cut-offs, India has only a handful of High-volatility days, and pooling helps there. We regard this as an artefact of unbalanced regimes. Since the failure persists when ``High'' means the same volatility in both markets, the error distributions themselves differ between markets.
+
+\begin{table}[t]
+\caption{Cross-market transfer: mean gap from 80\% coverage (pp), mean over six forecasters, for different sources of calibration scores.}
+\label{tab:transfer}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{l ccccc}
+\toprule
+Regimes, target & Own & Own & Pooled & Other & Other \\
+ & regime & global & regime & regime & global \\
+\midrule
+Relative, IN & 1.39 & 3.04 & 2.26 & 3.63 & 3.89 \\
+Relative, US & 1.22 & 2.12 & 2.78 & 6.08 & 4.50 \\
+Common (expanding), IN & 1.16 & 2.81 & 1.64 & 3.12 & 3.44 \\
+Common (expanding), US & 1.17 & 2.02 & 2.90 & 5.58 & 4.65 \\
+Common (fixed), IN & 3.43 & 4.50 & 2.45 & 4.17 & 4.69 \\
+Common (fixed), US & 2.05 & 3.90 & 3.35 & 5.85 & 5.63 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stress windows}
+Fig.~\ref{fig:stress} reports coverage in named windows (the dates are approximate). Neither calibrator restores nominal coverage in crashes: in the COVID-19 window average coverage is 0.57--0.58 in India and 0.63--0.64 in the US, and in the 2022 and April 2025 windows it stays between 0.68 and 0.78. Differences between global and regime calibration are small and of both signs. Because the regime label is computed from trailing volatility, it lags at crash onset and cannot anticipate the shift.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.98\textwidth]{paper_assets/figures/F4_stress_windows.pdf}
+\caption{Coverage inside named stress and bull windows (mean over the six forecasters; the dashed line is 80\%). Window dates are approximate.}
+\label{fig:stress}
+\end{figure*}
+
+\subsection{Direction and abstention}
+No forecaster beats the naive rule of always predicting an up-move (Table~\ref{tab:dir}); GARCH-t ties it exactly. The sign of the median forecast is correct in 50.8--57.0\% of cases in India against an always-up rate of 57.0\%, and 53.9--60.3\% in the US against 60.3\%. The Brier score of the calibrated up-probability is worse than the best constant forecast in all 12 runs. The gate therefore withholds trend calls, which is the intended behaviour. Fig.~\ref{fig:card} shows an example forecast card and Fig.~\ref{fig:recent} the latest 150 forecasts.
+
+
+\begin{figure*}[!t]
+\centering
+
+% -------- TOP ROW: TABLE V (LEFT) + FIG. 5 (RIGHT) --------
+\begin{minipage}[t]{0.47\textwidth}
+\vspace{0pt}
+\centering
+
+\captionof{table}{Directional skill, one row per forecaster. Accuracy: share of 5-day moves whose sign the median forecast gets right. Brier: score of the calibrated up-probability. Reference rows: the always-up rule (accuracy) and the best constant forecast (Brier; lower is better). No forecaster exceeds the always-up rule (GARCH-$t$ ties it) or beats the constant Brier score in either market.}
+\label{tab:dir}
+
+\vspace{2mm}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+ & \multicolumn{2}{c}{India} & \multicolumn{2}{c}{US} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Forecaster & Acc.\ (\%) & Brier & Acc.\ (\%) & Brier \\
+\midrule
+GBM & 53.8 & 0.2488 & 57.6 & 0.2446 \\
+GARCH-$t$ & 57.0 & 0.2488 & 60.3 & 0.2444 \\
+LSTM & 53.2 & 0.2490 & 54.4 & 0.2444 \\
+CNN-Transformer & 50.8 & 0.2489 & 53.9 & 0.2446 \\
+Ens. (GBM+GARCH) & 56.2 & 0.2495 & 59.5 & 0.2444 \\
+Ens. (4 models) & 54.9 & 0.2489 & 56.5 & 0.2444 \\
+\midrule
+Always-up rule & 57.0 & -- & 60.3 & -- \\
+Constant forecast & -- & 0.2451 & -- & 0.2394 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.47\textwidth}
+\vspace{0pt}
+\centering
+
+\fbox{\begin{minipage}{0.93\linewidth}
+\scriptsize\ttfamily
+Trend call : NO CALL (no reliable edge)\\
+Median     : +0.56\% (calibrated P(up)=51\%)\\
+80\% interval: [-3.55\%, +3.56\%]\\
+Regime     : Medium volatility\\
+Calibration: last 108 comparable days\\
+Track record: 74\% coverage over 190 resolved\\
+\hspace*{6.2em}forecasts (target 80\%)\\
+Model trust: GBM 49\%, GARCH 51\%\\
+Direction skill: not demonstrated\\
+WARNING    : recent coverage well below target;\\
+\hspace*{6.2em}treat interval as optimistic
+\end{minipage}}
+
+\captionof{figure}{Example forecast card (India, 11 December 2026). The track-record line is computed on replayed history, not on live forecasts.}
+\label{fig:card}
+\end{minipage}
+
+\vspace{2mm}
+
+% -------- BOTTOM ROW: FIG. 6 (FULL WIDTH) --------
+\centering
+\includegraphics[width=0.98\textwidth]{paper_assets/figures/F7_recent_forecasts.pdf}
+
+\captionof{figure}{The most recent 150 forecasts (GBM+GARCH ensemble): calibrated 80\% interval, median forecast and realised 5-day return; red points fall outside the interval.}
+\label{fig:recent}
+
+\end{figure*}
+
+
+\subsection{Scale-normalised baselines, interval scores and market-level uncertainty}
+Two further calibrators divide the conformity score by a local scale before taking the conformal quantile, as in normalised conformal prediction: one by the realised volatility RV$_{21}$ scaled to the five-day horizon (``Vol-normalised CQR''), one by the forecast width $q_{90}-q_{10}$ (``Width-normalised CQR''). Both use the same 750-score rolling buffer and finite-sample rule as the other online calibrators and add no regime stratification. We also report the Winkler interval score \cite{gneiting2007}, which penalises width and misses jointly (lower is better). Table~\ref{tab:norm} gives the results on the same frozen forecasts.
+
+\begin{table}[t]
+\caption{Scale-normalised baselines and interval score, test period, mean over 12 runs. Gap and Kupiec as in Table~\ref{tab:base}. IS: Winkler interval score at 80\% (lower is better).}
+\label{tab:norm}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l c c c c c}
+\toprule
+Method & Regime gap & Quint. gap & Kup. & IS & Width \\
+\midrule
+Raw band & 3.72 & 3.81 & 8 & 0.0781 & 0.0515 \\
+Global CQR & 2.64 & 2.67 & 3 & 0.0781 & 0.0523 \\
+ACI & 3.19 & 3.10 & 6 & 0.0791 & 0.0543 \\
+RWC (reg.-tuned) & 1.98 & 2.21 & 0 & 0.0785 & 0.0541 \\
+Vol-norm. CQR & 2.33 & 2.53 & 3 & 0.0779 & 0.0514 \\
+Width-norm. CQR & 2.29 & 2.54 & 3 & 0.0779 & 0.0516 \\
+\textbf{Regime (ours)} & \textbf{1.07} & \textbf{1.82} & \textbf{0} & 0.0780 & 0.0519 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Scale normalisation reduces the regime gap relative to global CQR (about 2.3 against 2.64 pp) but less than stratification does. Stratification has the smaller regime gap than Vol-normalised CQR in 9 of 12 runs and than Width-normalised CQR in 11 of 12, and the smaller quintile gap in 8 and 9 runs. Interval scores differ only in the third decimal (0.0779--0.0791): we find no clear gain or loss in sharpness-adjusted accuracy from stratification, and ACI has the worst score. Against global, Vol-normalised, Width-normalised and regime-tuned RWC calibration, our method has the lower interval score in only 5, 4, 3 and 7 of 12 runs respectively (12 of 12 against ACI), so the benefit we claim concerns the evenness of coverage across regimes, not interval efficiency. In the market-level bootstrap, the interval-score difference excludes zero in favour of our method only against ACI and regime-tuned RWC in the US (differences of 0.0012 and 0.0010); in the other eight comparisons it includes zero or is borderline.
+
+To quantify market-level uncertainty we resample days jointly across the six forecasters with a moving-block bootstrap (blocks of 20 days, 2,000 replicates, bias-centred percentile intervals). The difference in regime gap between each baseline and our method (positive favours ours) is positive in every case, but most intervals include zero. For India: against global CQR 2.16 pp (95\% interval $-0.39$ to 3.99), Vol-normalised CQR 1.91 ($0.05$ to 3.36), Width-normalised CQR 1.88 ($-0.14$ to 3.45), regime-tuned RWC 1.58 ($-1.27$ to 3.65) and ACI 2.87 ($-0.37$ to 5.12). For the US: global CQR 0.99 ($-0.37$ to 2.01), ACI 1.37 ($-0.92$ to 3.35), Vol-normalised CQR 0.61 ($-0.12$ to 1.31), Width-normalised CQR 0.54 ($-0.20$ to 1.26) and regime-tuned RWC 0.23 ($-1.52$ to 1.72). Only one of these ten intervals excludes zero. The market-level evidence is therefore suggestive, not conclusive, and with two markets it cannot be otherwise.
+
+\subsection{Stock-level and third-market panel}
+To address the small number of markets, we repeated the GBM forecaster on 23 further series: three indices (FTSE 100, Nikkei 225, DAX), ten US large-cap stocks (AAPL, MSFT, JPM, XOM, JNJ, PG, KO, WMT, CAT, HD) and ten Indian large-cap stocks (RELIANCE, TCS, HDFCBANK, INFY, ICICIBANK, ITC, LT, SBIN, HINDUNILVR, BHARTIARTL). The protocol, features, GBM settings, retraining schedule (29--31 retrainings per series) and calibrators are those of the main experiment, from 2012 to December 2026, with 3,399 to 3,535 evaluated days per series; the other-market feature is the Nifty~50 for US stocks and the S\&P~500 for Indian stocks and the indices. The stock list is today's large caps, so the panel is subject to survivorship bias, and the calibrator is the engine version of Section~III-C. In this panel the volatility-normalised baseline uses the 20-day realised volatility.
+
+\begin{table}[t]
+\caption{Panel of 23 series, GBM forecaster, mean over series. Gap: mean absolute deviation of regime coverage from 80\% (pp). Kup.: Kupiec rejections among at most 69 regime cells (23 series times three regimes). IS: Winkler interval score. Closer: number of series in which the regime calibrator has the smaller gap than the row's method.}
+\label{tab:panel}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l c c c c c}
+\toprule
+Method & Gap & Kup. & IS & Width & Closer \\
+\midrule
+Raw band & 4.18 & 25 & 0.1199 & 0.0739 & 23/23 \\
+Global CQR & 1.64 & 4 & 0.1192 & 0.0796 & 19/23 \\
+ACI & 2.59 & 12 & 0.1206 & 0.0814 & 21/23 \\
+Vol-norm. CQR & 1.88 & 3 & 0.1193 & 0.0801 & 19/23 \\
+Width-norm. CQR & 1.83 & 4 & 0.1195 & 0.0802 & 20/23 \\
+\textbf{Regime (ours)} & \textbf{1.04} & \textbf{1} & 0.1200 & 0.0811 & -- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:panel} summarises the results. Regime stratification has a smaller gap than global CQR in 19 of the 23 series (mean difference 0.60 pp; 95\% bootstrap interval over series 0.36 to 0.83; Wilcoxon signed-rank $p<10^{-3}$), than volatility-normalised CQR in 19 (0.84 pp; 0.51 to 1.17), than width-normalised CQR in 20 (0.79 pp; 0.53 to 1.06) and than ACI in 21 (1.55 pp; 1.14 to 1.95). The gain is present in each group: the mean gap is 0.78 pp for the three indices (global CQR 1.22; 3 of 3 series closer), 1.07 for US stocks (1.67; 9 of 10) and 1.09 for Indian stocks (1.73; 7 of 10). The four series where global CQR is closer are INFY, ITC, JNJ and SBIN, by 0.02, 0.62, 0.08 and 0.07 pp. Stratification has 1 Kupiec rejection in 69 regime cells, against 4 for global CQR and 25 for the raw band. On each series' pooled non-overlapping sequence, the Christoffersen tests reject independence in 2 series for stratification and 1 for global CQR, and conditional coverage in 1 and 1 (raw band: 12). The cost is slightly larger intervals: the regime-to-global width ratio averages 1.019 (maximum 1.044), the mean interval score is 0.1200 against 0.1192 for global CQR (higher in all 23 series, by 0.72\% on average, bootstrap interval 0.63--0.83\%), and also higher than the two normalised baselines (by 0.5--0.7\%), but lower than that of ACI (by 0.48\%). Stratification therefore evens out coverage across regimes at a small cost in sharpness-adjusted accuracy.
+
+These tests treat the series as independent, but stocks share market-wide shocks, so the intervals and $p$-values are optimistic and exploratory. The panel uses one forecaster, and the effect remains modest (about 0.6 pp against global CQR); it is consistent in direction with the two-market result, with many more units.
+
+\subsection{Frozen-model evaluation, July--December 2026}
+To mimic deployment we repeated all 12 runs with the forecasters and regime cut-offs frozen after 30 June 2026: no refit takes place after that date, while the conformal buffers and the ACI state keep updating as 5-day outcomes resolve. The last refits before the freeze were on 20 May 2026 (India) and 14 January 2026 (US), and forecasts before 1 July equal those of the main walk-forward. This is a replay on stored data, not a live feed. The window was designated after the main results were known, and it contains 108 forecast days for India and 110 for the US (22 non-overlapping each), so it is a small sample.
+
+Mean coverage was 0.756 for regime-stratified online calibration, 0.750 for global CQR, 0.767 for ACI and 0.790 for the raw band in India, and 0.842, 0.832, 0.811 and 0.803 in the US. The mean absolute deviation of pooled coverage from 80\% was 4.46 pp for regime calibration, 4.39 for global CQR, 2.48 for ACI and 3.42 for the raw band. Regime calibration is closer to 80\% than global CQR in 6 runs, equal in 1 and farther in 5, and closer than ACI in 1 run. Intervals are wider (mean 0.0492 against 0.0470 for global CQR). Mean interval scores are 0.0773 (regime), 0.0775 (raw), 0.0782 (global) and 0.0793 (ACI). No calibrator is rejected by the Kupiec test in any run, which with 22 observations has little power. The regimes are too unevenly populated for per-regime tests. In these months, therefore, stratification shows no advantage over global calibration in coverage and ACI is closest to nominal; the advantage reported for the full period is not reproduced here, and 22 windows per run cannot confirm or refute it. Over the same dates, the continually retrained version of the regime calibrator covers 0.756 (India) and 0.797 (US), so freezing the model changed US coverage by about 4.5 pp, which illustrates how noisy this sample is.
+
+\section{Discussion and Limitations}
+\textbf{What the evidence supports.} Stratifying calibration by volatility regime gives intervals whose coverage is more even across market states than global or feedback-driven calibration, at a cost of about 1--2\% in mean width, for six very different forecasters and two markets, and for one forecaster on 23 further series. Its point estimates are better than those of time-weighted, window-based and scale-normalised alternatives, and than a tuned regime-weighted method on a neutral metric with a smaller margin than on our own metric; market-level bootstrap intervals for most of these differences include zero in the two-market study, whereas the 23-series panel shows the same direction with clear intervals; interval scores differ by about 1\% or less, with stratification slightly worse than global calibration on the panel. The mechanism is plausible: with 80\% central intervals each regime accumulates hundreds of scores, so discrete stratification estimates a conditional quantile with little noise, which a kernel must trade against locality.
+
+\textbf{Limitations.}
+(i) Effects are modest, one to two percentage points. The 36 cells and 12 runs share data and are correlated, so sign-test $p$-values are exploratory rather than confirmatory; the six runs of one market share one price history, so the effective number of independent units is closer to two than to twelve. Per-regime Kupiec tests on about 90 non-overlapping High-volatility observations have low power; failing to reject does not prove calibration.
+(ii) The main experiment covers two indices, so the market-level bootstrap intervals are wide. The 23-series panel adds breadth but uses one forecaster (GBM), today's large-cap stocks (survivorship bias) and series that are cross-correlated, so its intervals are optimistic; we did not test small caps, other horizons or other volatility proxies.
+(iii) Coverage is approximate: exchangeability within a regime does not hold for serially dependent returns, and no finite-sample guarantee is claimed.
+(iv) The regime label lags, and crash windows are not repaired. A shock-aware state is an obvious extension.
+(v) The transfer experiment re-calibrates scores only; forecasters were not transferred. Regime sizes depend on the cut-off choice.
+(vi) The RWC baselines were tuned and our method was not, but the three-regime metric is aligned with our stratification, and we adapted a one-sided 99\%/97.5\% method to two-sided 80\% intervals.
+(vii) Prices come from a public aggregator and were not cross-checked against exchange files; stress-window dates are approximate.
+(viii) The forecasters have no directional skill, so the contribution concerns uncertainty, not return prediction. A live deployment has been running since December 2026; prospective results are not yet available and are not reported here. (ix) Each run uses one random seed; robustness of the neural models and the GBM across random initialisations is untested.
+
+\section{Conclusion}
+Regime-stratified online conformal calibration is a simple wrapper that makes the interval coverage of quantile forecasters more uniform across volatility regimes at a cost of about 1\% in mean width in the two-market study and about 2\% on a 23-series panel. It has a smaller regime gap than a tuned regime-weighted method in most runs, with a smaller margin on a neutral metric. The same experiments show where uncertainty remains: calibration does not transfer between India and the US, nothing repairs coverage at crash onset, and none of the six forecasters predicts direction. A system that reports these facts, including when it should say ``no call'', is more useful than one that does not. Future work includes panels with the neural forecasters, a shock-aware regime state, forecaster transfer, and the prospective evaluation of the live system.
+
+\section*{Code Availability}
+The code, the per-run prediction files and the scripts that generate every table and figure will be released at \texttt{https://github.com/Ayush-1271/regime-conformal-returns}. Price data come from Yahoo Finance and are subject to its terms, so the repository contains the download code and the processing steps, not a redistribution of the data.
+
+\section*{Acknowledgment}
+The authors thank VIT Bhopal University for support.
+
+\begin{thebibliography}{00}
+\bibitem{vovk2005} V. Vovk, A. Gammerman, and G. Shafer, \emph{Algorithmic Learning in a Random World}. New York, NY, USA: Springer, 2005, doi: 10.1007/b106715.
+\bibitem{lei2018} J. Lei, M. G'Sell, A. Rinaldo, R. J. Tibshirani, and L. Wasserman, ``Distribution-free predictive inference for regression,'' \emph{J. Amer. Statist. Assoc.}, vol. 113, no. 523, pp. 1094--1111, 2018, doi: 10.1080/01621459.2017.1307116.
+\bibitem{romano2019} Y. Romano, E. Patterson, and E. J. Cand\`es, ``Conformalized quantile regression,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 32, 2019, arXiv:1905.03222, doi: 10.48550/arXiv.1905.03222.
+\bibitem{angelopoulos2021} A. N. Angelopoulos and S. Bates, ``A gentle introduction to conformal prediction and distribution-free uncertainty quantification,'' arXiv:2107.07511, 2021, doi: 10.48550/arXiv.2107.07511.
+\bibitem{vovk2012} V. Vovk, ``Conditional validity of inductive conformal predictors,'' in \emph{Proc. Asian Conf. Mach. Learn. (ACML)}, PMLR vol. 25, 2012, arXiv:1209.2673, doi: 10.48550/arXiv.1209.2673.
+\bibitem{barber2021limits} R. F. Barber, E. J. Cand\`es, A. Ramdas, and R. J. Tibshirani, ``The limits of distribution-free conditional predictive inference,'' \emph{Inf. Inference}, vol. 10, no. 2, pp. 455--482, 2021, doi: 10.1093/imaiai/iaaa017.
+\bibitem{gibbs2023cond} I. Gibbs, J. J. Cherian, and E. J. Cand\`es, ``Conformal prediction with conditional guarantees,'' arXiv:2305.12616, 2023, doi: 10.48550/arXiv.2305.12616.
+\bibitem{barber2023} R. F. Barber, E. J. Cand\`es, A. Ramdas, and R. J. Tibshirani, ``Conformal prediction beyond exchangeability,'' \emph{Ann. Statist.}, vol. 51, no. 2, pp. 816--845, 2023, doi: 10.1214/23-AOS2276.
+\bibitem{xu2021} C. Xu and Y. Xie, ``Conformal prediction interval for dynamic time-series,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, PMLR vol. 139, 2021, arXiv:2010.09107, doi: 10.48550/arXiv.2010.09107.
+\bibitem{gibbs2021} I. Gibbs and E. Cand\`es, ``Adaptive conformal inference under distribution shift,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 34, 2021, arXiv:2106.00170, doi: 10.48550/arXiv.2106.00170.
+\bibitem{zaffran2022} M. Zaffran, O. F\'eron, Y. Goude, J. Josse, and A. Dieuleveut, ``Adaptive conformal predictions for time series,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, PMLR vol. 162, 2022, arXiv:2202.07282, doi: 10.48550/arXiv.2202.07282.
+\bibitem{aich2025} A. Aich, A. B. Aich, and D. C. Jain, ``Temporal conformal prediction (TCP): Rolling calibration for financial risk forecasting,'' arXiv:2507.05470, 2025, doi: 10.48550/arXiv.2507.05470.
+\bibitem{schmitt2026} M. Schmitt, ``Taming tail risk in financial markets: Conformal calibration for nonstationary portfolio VaR,'' arXiv:2602.03903, 2026, doi: 10.48550/arXiv.2602.03903.
+\bibitem{wang2026} D.-Y. Wang, G. Liang, K. Zhang, and Q. Zhu, ``Reliable real-time value at risk estimation via quantile regression forest with conformal calibration,'' \emph{Comput. Oper. Res.}, 2026, doi: 10.1016/j.cor.2026.107717.
+\bibitem{ivancevic2026} M. Ivancevic \emph{et al.}, ``Reliable value at risk estimation with conformal prediction,'' \emph{Risk Management}, 2026, doi: 10.1057/s41283-026-00243-6.
+\bibitem{seabe2026} P. L. Seabe \emph{et al.}, ``Uncertainty-first forecasting of the South African equity market using deep learning and temporal conformal prediction,'' \emph{Big Data Cogn. Comput.}, vol. 10, no. 3, art. 93, 2026, doi: 10.3390/bdcc10030093.
+\bibitem{fantazzini2024} D. Fantazzini, ``Adaptive conformal inference for computing market risk measures: An analysis with four thousand crypto-assets,'' \emph{J. Risk Financial Manag.}, vol. 17, no. 6, art. 248, 2024, doi: 10.3390/jrfm17060248.
+\bibitem{pinitjitsamut2026} M. Pinitjitsamut \emph{et al.}, ``Too sharp to be true? Illusory gains in regime-weighted conformal prediction for daily rubber price changes,'' \emph{Forecasting}, vol. 8, no. 5, art. 82, 2026, doi: 10.3390/forecast8050082.
+\bibitem{shahbazi2026} M. Amiri Shahbazi \emph{et al.}, ``Heterogeneous-horizon conformal ensembles for online prediction under distribution shift: An empirical comparison with strongly adaptive methods,'' \emph{Forecasting}, vol. 8, no. 5, art. 77, 2026, doi: 10.3390/forecast8050077.
+\bibitem{hamilton1989} J. D. Hamilton, ``A new approach to the economic analysis of nonstationary time series and the business cycle,'' \emph{Econometrica}, vol. 57, no. 2, pp. 357--384, 1989, doi: 10.2307/1912559.
+\bibitem{bollerslev1986} T. Bollerslev, ``Generalized autoregressive conditional heteroskedasticity,'' \emph{J. Econometrics}, vol. 31, no. 3, pp. 307--327, 1986, doi: 10.1016/0304-4076(86)90063-1.
+\bibitem{bollerslev1987} T. Bollerslev, ``A conditionally heteroskedastic time series model for speculative prices and rates of return,'' \emph{Rev. Econ. Statist.}, vol. 69, no. 3, pp. 542--547, 1987, doi: 10.2307/1925546.
+\bibitem{kupiec1995} P. H. Kupiec, ``Techniques for verifying the accuracy of risk measurement models,'' \emph{J. Derivatives}, vol. 3, no. 2, pp. 73--84, 1995, doi: 10.3905/jod.1995.407942.
+\bibitem{christoffersen1998} P. F. Christoffersen, ``Evaluating interval forecasts,'' \emph{Int. Econ. Rev.}, vol. 39, no. 4, pp. 841--862, 1998, doi: 10.2307/2527341.
+\bibitem{koenker1978} R. Koenker and G. Bassett, ``Regression quantiles,'' \emph{Econometrica}, vol. 46, no. 1, pp. 33--50, 1978, doi: 10.2307/1913643.
+\bibitem{hochreiter1997} S. Hochreiter and J. Schmidhuber, ``Long short-term memory,'' \emph{Neural Comput.}, vol. 9, no. 8, pp. 1735--1780, 1997, doi: 10.1162/neco.1997.9.8.1735.
+\bibitem{vaswani2017} A. Vaswani \emph{et al.}, ``Attention is all you need,'' in \emph{Proc. Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, arXiv:1706.03762, doi: 10.48550/arXiv.1706.03762.
+\bibitem{pedregosa2011} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011, arXiv:1201.0490, doi: 10.48550/arXiv.1201.0490.
+\bibitem{fischer2018} T. Fischer and C. Krauss, ``Deep learning with long short-term memory networks for financial market predictions,'' \emph{Eur. J. Oper. Res.}, vol. 270, no. 2, pp. 654--669, 2018, doi: 10.1016/j.ejor.2017.11.054.
+\bibitem{gneiting2007} T. Gneiting and A. E. Raftery, ``Strictly proper scoring rules, prediction, and estimation,'' \emph{J. Amer. Statist. Assoc.}, vol. 102, no. 477, pp. 359--378, 2007, doi:10.1198/016214506000001437.
+\end{thebibliography}
+
+\end{document}
