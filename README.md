@@ -19,6 +19,8 @@ Any quantile forecaster is wrapped in an online conformal layer that keeps one c
 | `schmitt_baseline.py` | SWC / TWC / RWC baselines (Schmitt, arXiv:2602.03903), tuned on 2013–2015, tested 2016+ |
 | `extra_baselines.py` | Scale-normalised CQR, Winkler interval score, market-level block bootstrap |
 | `run_level_stats.py` | Run-level paired tests of the main experiment (wins, bootstrap interval, Wilcoxon, sign test, widths) |
+| `buffer_diagnostics.py` | Same-regime buffer sizes and fallback rates of the engine and post-hoc regime calibrators |
+| `verify_paper.py` | Checks every table and quoted statistic in `paper.tex` against the result files (exit code 1 on any mismatch) |
 | `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm`, `garch` or `lstm`) |
 | `panel_bootstrap.py` | Calendar-time block bootstrap over all panel series (keeps cross-sectional dependence) |
 | `calibration_lab.py` | Sensitivity analysis (regimes, window, fallback, volatility proxy) and the three pre-specified extensions |
@@ -58,6 +60,7 @@ python transfer_experiment.py
 python schmitt_baseline.py
 python extra_baselines.py
 python run_level_stats.py
+python buffer_diagnostics.py
 
 # 3. 23-series panel (two forecasters), dependence-aware bootstrap, sensitivity analysis
 python run_panel.py --backend gbm   && python evaluate_panel.py --backend gbm   && python panel_bootstrap.py --backend gbm
@@ -74,8 +77,10 @@ for t in IN US; do for b in gbm garch lstm torch ensemble_light ensemble; do
 done; done
 python evaluate_holdout.py
 
-# 4. tables and figures
+# 4. tables and figures, then check the paper against the results
 python make_paper_assets.py
+python make_lab_tables.py
+python verify_paper.py
 ```
 
 On Windows PowerShell, run the loops one command at a time. If GBM runs are very slow on a machine with few cores, set `OMP_NUM_THREADS=1`.
