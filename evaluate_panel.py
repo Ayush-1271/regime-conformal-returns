@@ -56,10 +56,10 @@ def metrics(P, name, lo, hi, pos):
     return row
 
 
-def per_series(results):
+def per_series(results, backend="gbm"):
     rows = []
-    for d in sorted(glob.glob(f"{results}/*_gbm")):
-        name = os.path.basename(d)[:-4]
+    for d in sorted(glob.glob(f"{results}/*_{backend}")):
+        name = os.path.basename(d)[:-(len(backend) + 1)]
         P = pd.read_csv(f"{d}/predictions.csv", parse_dates=["date"]).dropna(subset=["y"]).sort_values("date").reset_index(drop=True)
         pos = np.arange(BURN, len(P))
         S = np.maximum(P["q10"].values - P["y"].values, P["y"].values - P["q90"].values)
@@ -80,17 +80,18 @@ def per_series(results):
     return pd.DataFrame(rows)
 
 
-def main(results):
-    per = per_series(results)
+def main(results, backend="gbm"):
+    per = per_series(results, backend)
     if per.empty:
-        raise SystemExit(f'No predictions found under {results}/*_gbm - run run_panel.py first (check {results}/panel_log.txt).')
-    per.to_csv(f"{results}/per_series.csv", index=False)
+        raise SystemExit(f'No predictions found under {results}/*_{backend} - run run_panel.py first (check {results}/panel_log.txt).')
+    sfx = "" if backend == "gbm" else f"_{backend}"
+    per.to_csv(f"{results}/per_series{sfx}.csv", index=False)
     ns = per.series.nunique()
     summ = per.groupby("method").agg(reg_gap_pp=("reg_gap_pp", "mean"), kupiec_rej_regimes=("kupiec_rej_regimes", "sum"),
                                      iscore=("iscore", "mean"), width=("avg_width", "mean"), coverage=("coverage", "mean"),
                                      chr_ind_rej=("chr_ind_p", lambda x: int((x < .05).sum())),
                                      chr_cc_rej=("chr_cc_p", lambda x: int((x < .05).sum()))).sort_values("reg_gap_pp")
-    summ.to_csv(f"{results}/panel_summary.csv")
+    summ.to_csv(f"{results}/panel_summary{sfx}.csv")
     ours = per[per.method == "Regime CQR (ours)"].set_index("series")
     rng = np.random.default_rng(0); inf = []
     for scope, sel in [("all", ours.index)] + [(g, ours.index[ours.group == g]) for g in sorted(ours.group.unique())]:
@@ -112,9 +113,9 @@ def main(results):
                         "gap_ci_lo": np.percentile(bm, 2.5), "gap_ci_hi": np.percentile(bm, 97.5),
                         "ours_closer": int((dg > 0).sum()), "wilcoxon_p": pw,
                         "iscore_gain_pct": di.mean(), "is_ci_lo": np.percentile(bi, 2.5), "is_ci_hi": np.percentile(bi, 97.5)})
-    inf = pd.DataFrame(inf); inf.to_csv(f"{results}/panel_inference.csv", index=False)
-    with open(f"{results}/panel_summary.md", "w") as f:
-        f.write(f"# Panel results ({ns} series; GBM; walk-forward from 2012)\n\n" + summ.round(4).to_markdown() +
+    inf = pd.DataFrame(inf); inf.to_csv(f"{results}/panel_inference{sfx}.csv", index=False)
+    with open(f"{results}/panel_summary{sfx}.md", "w") as f:
+        f.write(f"# Panel results ({ns} series; {backend}; walk-forward from 2012)\n\n" + summ.round(4).to_markdown() +
                 "\n\n## Paired inference with the series as the unit (diff = baseline - ours; positive favours ours)\n\n" +
                 inf.round(4).to_markdown(index=False) + "\n")
     # LaTeX snippet for the paper (all series pooled)
@@ -124,10 +125,11 @@ def main(results):
         lines.append(f"{m} & {r.reg_gap_pp:.2f} & {int(r.kupiec_rej_regimes)} & {r.iscore:.4f} & "
                      + ("--" if m == "Regime CQR (ours)" else f"{int(a.loc[m, 'ours_closer'])}/{ns}") + " \\\\")
     lines += ["\\bottomrule", "\\end{tabular}"]
-    open(f"{results}/T9_panel.tex", "w").write("\n".join(lines) + "\n")
-    print(open(f"{results}/panel_summary.md").read())
+    open(f"{results}/T9_panel{sfx}.tex", "w").write("\n".join(lines) + "\n")
+    print(open(f"{results}/panel_summary{sfx}.md").read())
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--results", default="results_panel")
-    main(ap.parse_args().results)
+    ap.add_argument("--backend", default="gbm")
+    a = ap.parse_args(); main(a.results, a.backend)

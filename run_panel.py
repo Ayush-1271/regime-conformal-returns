@@ -63,11 +63,15 @@ def main():
     ap.add_argument("--retrain_every", type=int, default=126)
     ap.add_argument("--out", default="results_panel")
     ap.add_argument("--redo", action="store_true", help="ignore existing outputs")
+    ap.add_argument("--backend", default="gbm", help="forecaster: gbm (paper panel), garch, lstm, torch, ensemble_light, ensemble")
+    ap.add_argument("--only", nargs="*", default=None, help="run only these series names")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     log = open(f"{a.out}/panel_log.txt", "a")
     for name, group, tgt, oth, same_day in jobs(a.synthetic):
-        out = f"{a.out}/{name}_gbm"
+        if a.only and name not in a.only:
+            continue
+        out = f"{a.out}/{name}_{a.backend}"
         if os.path.exists(f"{out}/overall.csv") and not a.redo:
             print(f"skip {name} (done)"); continue
         try:
@@ -75,7 +79,7 @@ def main():
             t0 = (len(df) // 2 if a.synthetic else int(df.index.searchsorted(pd.Timestamp(a.wf_start))))
             if len(df) - t0 < 1500 or t0 < 700:
                 raise RuntimeError(f"too little history (rows={len(df)}, start index={t0})")
-            sysm = OnlineSystem("gbm", h=H, alpha=ALPHA, retrain_every=a.retrain_every)
+            sysm = OnlineSystem(a.backend, h=H, alpha=ALPHA, retrain_every=a.retrain_every)
             tic = time.time()
             for i in range(t0, len(df)):
                 sysm.step(df, i)
@@ -85,9 +89,9 @@ def main():
             os.makedirs(out, exist_ok=True)
             rec.to_csv(f"{out}/predictions.csv"); tab.to_csv(f"{out}/overall.csv", index=False)
             per.to_csv(f"{out}/per_regime.csv", index=False)
-            msg = f"{name} ({group}): rows={len(df)}, eval days={len(rec)}, retrains={sysm.n_retrains}, {time.time()-tic:.0f}s"
+            msg = f"{name} ({group}, {a.backend}): rows={len(df)}, eval days={len(rec)}, retrains={sysm.n_retrains}, {time.time()-tic:.0f}s"
         except Exception as e:                       # keep going; the failure is logged, never silently dropped
-            msg = f"{name} ({group}): FAILED {type(e).__name__}: {e}"
+            msg = f"{name} ({group}, {a.backend}): FAILED {type(e).__name__}: {e}"
         print(msg, flush=True); log.write(msg + "\n"); log.flush()
 
 

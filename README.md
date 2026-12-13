@@ -5,7 +5,7 @@ Code and result files for the paper
 > **Regime-Conditioned Conformal Prediction for Uncertainty-Aware Stock Return Forecasting: A Cross-Market Study on Indian and US Equities**
 > Ayush Ranjan and Trapti Sharma, VIT Bhopal University.
 
-Any quantile forecaster is wrapped in an online conformal layer that keeps one calibration buffer per volatility regime (Mondrian conformal prediction with the regime as the taxonomy). The repository evaluates this against global CQR, ACI, scale-normalised CQR and regime-weighted conformal calibration on 5-day returns of the Nifty 50 and S&P 500 (2012–2026), on a panel of 23 further series, and in a frozen-model check on July–December 2026.
+Any quantile forecaster is wrapped in an online conformal layer that keeps one calibration buffer per volatility regime (Mondrian conformal prediction with the regime as the taxonomy). The repository evaluates this against global CQR, ACI, scale-normalised CQR and regime-weighted conformal calibration on 5-day returns of the Nifty 50 and S&P 500 (2012–2026), on a panel of 23 further series with two forecasters, across 13 configurations of the calibrator, and in a frozen-model check on July–December 2026.
 
 ## Layout
 
@@ -18,7 +18,11 @@ Any quantile forecaster is wrapped in an online conformal layer that keeps one c
 | `transfer_experiment.py` | Cross-market transfer of calibration (reuses saved predictions) |
 | `schmitt_baseline.py` | SWC / TWC / RWC baselines (Schmitt, arXiv:2602.03903), tuned on 2013–2015, tested 2016+ |
 | `extra_baselines.py` | Scale-normalised CQR, Winkler interval score, market-level block bootstrap |
-| `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; GBM) |
+| `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm` or `garch`) |
+| `panel_bootstrap.py` | Calendar-time block bootstrap over all panel series (keeps cross-sectional dependence) |
+| `calibration_lab.py` | Sensitivity analysis (regimes, window, fallback, volatility proxy) and the three pre-specified extensions |
+| `make_lab_tables.py` | LaTeX rows of the sensitivity and two-forecaster panel tables from the result files |
+| `results_lab/PRESPECIFICATION.md` | Selection rule for the extensions, written before the lab results, and its outcome |
 | `run_holdout.py`, `evaluate_holdout.py` | Frozen-model evaluation: no refit after 30 June 2026 |
 | `make_paper_assets.py` | Builds every table and figure of the paper from the saved results |
 | `live.py`, `run_daily.bat` | Daily live loop (prospective forecasts; not used for the paper's results) |
@@ -53,8 +57,15 @@ python transfer_experiment.py
 python schmitt_baseline.py
 python extra_baselines.py
 
-# 3. 23-series panel and frozen-model check
-python run_panel.py && python evaluate_panel.py
+# 3. 23-series panel (two forecasters), dependence-aware bootstrap, sensitivity analysis
+python run_panel.py --backend gbm   && python evaluate_panel.py --backend gbm   && python panel_bootstrap.py --backend gbm
+python run_panel.py --backend garch && python evaluate_panel.py --backend garch && python panel_bootstrap.py --backend garch
+python calibration_lab.py --mode main
+python calibration_lab.py --mode panel
+python calibration_lab.py --mode panel --backend garch --variants "Global CQR" "Regime base (K3,RV20,m750,n60)" "E2 regime-ACI g=0.005"
+python make_lab_tables.py
+
+# frozen-model check
 for t in IN US; do for b in gbm garch lstm torch ensemble_light ensemble; do
   python run_holdout.py --target $t --backend $b --cache
 done; done
