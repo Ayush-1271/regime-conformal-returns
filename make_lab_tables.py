@@ -1,10 +1,10 @@
 """
-make_lab_tables.py: writes the LaTeX rows of the sensitivity table (Table IX) and the two-forecaster panel table
-(Table VIII) from the result files, so no number in them is typed by hand.
+make_lab_tables.py: writes the LaTeX rows of the sensitivity table (Table IX) and the three-forecaster panel table
+(Table VIII, GBM/GARCH-t/LSTM) from the result files, so no number in them is typed by hand.
 
     python make_lab_tables.py   -> results_lab/T_sensitivity_rows.tex, results_lab/T_panel2_rows.tex
-Inputs: results_lab/{main,panel}_summary.csv (calibration_lab.py), results_panel/panel_summary[_garch].csv and
-        panel_inference[_garch].csv (evaluate_panel.py --backend gbm / garch).
+Inputs: results_lab/{main,panel}_summary.csv (calibration_lab.py), results_panel/panel_summary[_garch|_lstm].csv and
+        panel_inference[_garch|_lstm].csv (evaluate_panel.py --backend gbm / garch / lstm).
 """
 import pandas as pd
 
@@ -27,19 +27,21 @@ for lab, k in ORDER:
         lines.append("\\midrule")
 open("results_lab/T_sensitivity_rows.tex", "w").write("\n".join(lines) + "\n")
 
-S1 = pd.read_csv("results_panel/panel_summary.csv").set_index("method")
-S2 = pd.read_csv("results_panel/panel_summary_garch.csv").set_index("method")
-I1 = pd.read_csv("results_panel/panel_inference.csv"); I1 = I1[I1.scope == "all"].set_index("baseline")
-I2 = pd.read_csv("results_panel/panel_inference_garch.csv"); I2 = I2[I2.scope == "all"].set_index("baseline")
+# Table VIII: one block of rows per panel forecaster (stacked, single column)
 NM = [("Raw band", "Raw band"), ("Global CQR", "Global CQR"), ("ACI", "ACI"), ("Vol-norm. CQR", "Vol-normalised CQR"),
       ("Width-norm. CQR", "Width-normalised CQR"), ("\\textbf{Regime (ours)}", "Regime CQR (ours)")]
 pl = []
-for lab, k in NM:
-    a, b = S1.loc[k], S2.loc[k]
-    c1 = f"{int(I1.loc[k, 'ours_closer'])}/{int(I1.loc[k, 'ours_closer_q5'])}" if k in I1.index else "--"
-    c2 = f"{int(I2.loc[k, 'ours_closer'])}/{int(I2.loc[k, 'ours_closer_q5'])}" if k in I2.index else "--"
-    bold = (lambda x: f"\\textbf{{{x:.2f}}}") if "ours" in k else (lambda x: f"{x:.2f}")
-    pl.append(f"{lab} & {bold(a.reg_gap_pp)} & {bold(a.q5_gap_pp)} & {int(a.kupiec_rej_regimes)} & {a.iscore:.4f} & {c1} & "
-              f"{bold(b.reg_gap_pp)} & {bold(b.q5_gap_pp)} & {int(b.kupiec_rej_regimes)} & {b.iscore:.4f} & {c2} \\\\")
+for backend, title in (("gbm", "GBM"), ("garch", "GARCH-$t$"), ("lstm", "LSTM")):
+    sfx = "" if backend == "gbm" else f"_{backend}"
+    S = pd.read_csv(f"results_panel/panel_summary{sfx}.csv").set_index("method")
+    I = pd.read_csv(f"results_panel/panel_inference{sfx}.csv"); I = I[I.scope == "all"].set_index("baseline")
+    if pl:
+        pl.append("\\midrule")
+    pl.append(f"\\multicolumn{{6}}{{l}}{{\\emph{{{title}}}}} \\\\")
+    for lab, k in NM:
+        a = S.loc[k]
+        c = f"{int(I.loc[k, 'ours_closer'])}/{int(I.loc[k, 'ours_closer_q5'])}" if k in I.index else "--"
+        f2 = (lambda x: f"\\textbf{{{x:.2f}}}") if "ours" in k else (lambda x: f"{x:.2f}")
+        pl.append(f"{lab} & {f2(a.reg_gap_pp)} & {f2(a.q5_gap_pp)} & {int(a.kupiec_rej_regimes)} & {a.iscore:.4f} & {c} \\\\")
 open("results_lab/T_panel2_rows.tex", "w").write("\n".join(pl) + "\n")
 print("written results_lab/T_sensitivity_rows.tex and results_lab/T_panel2_rows.tex")

@@ -5,7 +5,7 @@ Code and result files for the paper
 > **Regime-Conditioned Conformal Prediction for Uncertainty-Aware Stock Return Forecasting: A Cross-Market Study on Indian and US Equities**
 > Ayush Ranjan and Trapti Sharma, VIT Bhopal University.
 
-Any quantile forecaster is wrapped in an online conformal layer that keeps one calibration buffer per volatility regime (Mondrian conformal prediction with the regime as the taxonomy). The repository evaluates this against global CQR, ACI, scale-normalised CQR and regime-weighted conformal calibration on 5-day returns of the Nifty 50 and S&P 500 (2012–2026), on a panel of 23 further series with two forecasters, across 13 configurations of the calibrator, and in a frozen-model check on July–December 2026.
+Any quantile forecaster is wrapped in an online conformal layer that keeps one calibration buffer per volatility regime (Mondrian conformal prediction with the regime as the taxonomy). The repository evaluates this against global CQR, ACI, scale-normalised CQR and regime-weighted conformal calibration on 5-day returns of the Nifty 50 and S&P 500 (2012–2026), on a panel of 23 further series with three forecasters, across 13 configurations of the calibrator, and in a frozen-model check on July–December 2026.
 
 ## Layout
 
@@ -19,7 +19,7 @@ Any quantile forecaster is wrapped in an online conformal layer that keeps one c
 | `schmitt_baseline.py` | SWC / TWC / RWC baselines (Schmitt, arXiv:2602.03903), tuned on 2013–2015, tested 2016+ |
 | `extra_baselines.py` | Scale-normalised CQR, Winkler interval score, market-level block bootstrap |
 | `run_level_stats.py` | Run-level paired tests of the main experiment (wins, bootstrap interval, Wilcoxon, sign test, widths) |
-| `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm` or `garch`) |
+| `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm`, `garch` or `lstm`) |
 | `panel_bootstrap.py` | Calendar-time block bootstrap over all panel series (keeps cross-sectional dependence) |
 | `calibration_lab.py` | Sensitivity analysis (regimes, window, fallback, volatility proxy) and the three pre-specified extensions |
 | `make_lab_tables.py` | LaTeX rows of the sensitivity and two-forecaster panel tables from the result files |
@@ -62,6 +62,7 @@ python run_level_stats.py
 # 3. 23-series panel (two forecasters), dependence-aware bootstrap, sensitivity analysis
 python run_panel.py --backend gbm   && python evaluate_panel.py --backend gbm   && python panel_bootstrap.py --backend gbm
 python run_panel.py --backend garch && python evaluate_panel.py --backend garch && python panel_bootstrap.py --backend garch
+python run_panel.py --backend lstm  && python evaluate_panel.py --backend lstm  && python panel_bootstrap.py --backend lstm
 python calibration_lab.py --mode main
 python calibration_lab.py --mode panel
 python calibration_lab.py --mode panel --backend garch --variants "Global CQR" "Regime base (K3,RV20,m750,n60)" "E2 regime-ACI g=0.005"
