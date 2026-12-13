@@ -18,6 +18,7 @@ Any quantile forecaster is wrapped in an online conformal layer that keeps one c
 | `transfer_experiment.py` | Cross-market transfer of calibration (reuses saved predictions) |
 | `schmitt_baseline.py` | SWC / TWC / RWC baselines (Schmitt, arXiv:2602.03903), tuned on 2013–2015, tested 2016+ |
 | `extra_baselines.py` | Scale-normalised CQR, Winkler interval score, market-level block bootstrap |
+| `run_level_stats.py` | Run-level paired tests of the main experiment (wins, bootstrap interval, Wilcoxon, sign test, widths) |
 | `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm` or `garch`) |
 | `panel_bootstrap.py` | Calendar-time block bootstrap over all panel series (keeps cross-sectional dependence) |
 | `calibration_lab.py` | Sensitivity analysis (regimes, window, fallback, volatility proxy) and the three pre-specified extensions |
@@ -56,6 +57,7 @@ done
 python transfer_experiment.py
 python schmitt_baseline.py
 python extra_baselines.py
+python run_level_stats.py
 
 # 3. 23-series panel (two forecasters), dependence-aware bootstrap, sensitivity analysis
 python run_panel.py --backend gbm   && python evaluate_panel.py --backend gbm   && python panel_bootstrap.py --backend gbm
