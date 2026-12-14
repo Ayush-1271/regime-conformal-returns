@@ -4,11 +4,13 @@
 | method                         |   coverage |   target |   avg_width |   n_nonoverlap |   kupiec_p |   christoffersen_ind_p |   christoffersen_cc_p |
 |:-------------------------------|-----------:|---------:|------------:|---------------:|-----------:|-----------------------:|----------------------:|
 | Raw quantile band              |   0.82833  |      0.8 |   0.059417  |            733 |  0.0201565 |               0.660077 |             0.0610623 |
-| Global CQR (rolling)           |   0.804312 |      0.8 |   0.0562534 |            733 |  0.539911  |               0.446103 |             0.619948  |
-| ACI (Gibbs-Candes)             |   0.800218 |      0.8 |   0.0568987 |            733 |  0.738791  |               0.803099 |             0.91697   |
+| Global CQR (rolling)           |   0.787118 |      0.8 |   0.0545577 |            733 |  0.897261  |               0.636324 |             0.886808  |
+| ACI (Gibbs-Candes)             |   0.798308 |      0.8 |   0.0563272 |            733 |  0.738791  |               0.987957 |             0.945813  |
 | Regime CQR (static)            |   0.8125   |      0.8 |   0.0572151 |            733 |  0.539911  |               0.219876 |             0.390455  |
-| Regime CQR (online)            |   0.803766 |      0.8 |   0.0562551 |            733 |  0.970546  |               0.570888 |             0.851053  |
-| Regime x coupling CQR (online) |   0.798035 |      0.8 |   0.0561701 |            733 |  0.497073  |               0.565468 |             0.673173  |
+| Regime CQR (online)            |   0.783024 |      0.8 |   0.0538542 |            733 |  0.497073  |               0.722817 |             0.745653  |
+| Regime x coupling CQR (online) |   0.787937 |      0.8 |   0.0546244 |            733 |  0.556657  |               0.820037 |             0.819845  |
+| Global CQR (re-seeded)         |   0.804312 |      0.8 |   0.0562534 |            733 |  0.539911  |               0.446103 |             0.619948  |
+| Regime CQR (re-seeded)         |   0.803766 |      0.8 |   0.0562551 |            733 |  0.970546  |               0.570888 |             0.851053  |
 
 ## Per regime
 | method                         | regime   |    n |   coverage |   avg_width |   n_nonoverlap |   kupiec_p |
@@ -16,21 +18,27 @@
 | Raw quantile band              | Low      | 2387 |   0.821952 |   0.053443  |            476 |  0.0751736 |
 | Raw quantile band              | Med      |  807 |   0.855019 |   0.0645482 |            164 |  0.172021  |
 | Raw quantile band              | High     |  470 |   0.814894 |   0.0809466 |             93 |  0.492303  |
-| Global CQR (rolling)           | Low      | 2387 |   0.792627 |   0.0496616 |            476 |  0.628401  |
-| Global CQR (rolling)           | Med      |  807 |   0.833953 |   0.0618935 |            164 |  0.968879  |
-| Global CQR (rolling)           | High     |  470 |   0.812766 |   0.0800473 |             93 |  0.492303  |
-| ACI (Gibbs-Candes)             | Low      | 2387 |   0.776707 |   0.0487431 |            476 |  0.58463   |
-| ACI (Gibbs-Candes)             | Med      |  807 |   0.83767  |   0.0636212 |            164 |  0.580475  |
-| ACI (Gibbs-Candes)             | High     |  470 |   0.855319 |   0.0867763 |             93 |  0.129558  |
+| Global CQR (rolling)           | Low      | 2387 |   0.769585 |   0.047589  |            476 |  0.509454  |
+| Global CQR (rolling)           | Med      |  807 |   0.830235 |   0.0613414 |            164 |  0.723439  |
+| Global CQR (rolling)           | High     |  470 |   0.802128 |   0.0783025 |             93 |  0.492303  |
+| ACI (Gibbs-Candes)             | Low      | 2387 |   0.773356 |   0.0482564 |            476 |  0.509454  |
+| ACI (Gibbs-Candes)             | Med      |  807 |   0.845105 |   0.0640196 |            164 |  0.451327  |
+| ACI (Gibbs-Candes)             | High     |  470 |   0.844681 |   0.084109  |             93 |  0.129558  |
 | Regime CQR (static)            | Low      | 2387 |   0.804357 |   0.0511087 |            476 |  0.548485  |
 | Regime CQR (static)            | Med      |  807 |   0.842627 |   0.062962  |            164 |  0.875516  |
 | Regime CQR (static)            | High     |  470 |   0.802128 |   0.0783604 |             93 |  0.875891  |
-| Regime CQR (online)            | Low      | 2387 |   0.797654 |   0.050213  |            476 |  0.800401  |
-| Regime CQR (online)            | Med      |  807 |   0.826518 |   0.0613849 |            164 |  0.536961  |
-| Regime CQR (online)            | High     |  470 |   0.795745 |   0.078133  |             93 |  0.875891  |
-| Regime x coupling CQR (online) | Low      | 2387 |   0.787181 |   0.0496126 |            476 |  0.74921   |
-| Regime x coupling CQR (online) | Med      |  807 |   0.825279 |   0.0620039 |            164 |  0.319045  |
-| Regime x coupling CQR (online) | High     |  470 |   0.806383 |   0.0794576 |             93 |  0.875891  |
+| Regime CQR (online)            | Low      | 2387 |   0.78341  |   0.0487415 |            476 |  0.981711  |
+| Regime CQR (online)            | Med      |  807 |   0.783147 |   0.0566655 |            164 |  0.17049   |
+| Regime CQR (online)            | High     |  470 |   0.780851 |   0.0749931 |             93 |  0.91763   |
+| Regime x coupling CQR (online) | Low      | 2387 |   0.781315 |   0.0490972 |            476 |  0.74921   |
+| Regime x coupling CQR (online) | Med      |  807 |   0.798017 |   0.0579388 |            164 |  0.236372  |
+| Regime x coupling CQR (online) | High     |  470 |   0.804255 |   0.0770047 |             93 |  0.492303  |
+| Global CQR (re-seeded)         | Low      | 2387 |   0.792627 |   0.0496616 |            476 |  0.628401  |
+| Global CQR (re-seeded)         | Med      |  807 |   0.833953 |   0.0618935 |            164 |  0.968879  |
+| Global CQR (re-seeded)         | High     |  470 |   0.812766 |   0.0800474 |             93 |  0.492303  |
+| Regime CQR (re-seeded)         | Low      | 2387 |   0.797654 |   0.050213  |            476 |  0.800401  |
+| Regime CQR (re-seeded)         | Med      |  807 |   0.826518 |   0.0613849 |            164 |  0.536961  |
+| Regime CQR (re-seeded)         | High     |  470 |   0.795745 |   0.078133  |             93 |  0.875891  |
 
 ## Direction
 | regime   |    n |   acc_always_call |   call_rate |   acc_when_called |   base_rate_up |   call_rate_p60 |   acc_p60 |   brier_p_up |   brier_const |

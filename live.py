@@ -64,7 +64,12 @@ def update(a):
     if not new:
         print("No new rows yet (or not enough history to train)."); return
     log = f"live/predictions_log_{a.target}_{a.backend}.csv"
-    pd.DataFrame(new).to_csv(log, mode="a", header=not os.path.exists(log), index=False)
+    rows = pd.DataFrame(new)
+    if os.path.exists(log) and list(pd.read_csv(log, nrows=0).columns) != list(rows.columns):
+        # the engine gained columns (e.g. the *_reseed calibrators): rewrite the log once with the union of columns
+        pd.concat([pd.read_csv(log), rows], ignore_index=True, sort=False).to_csv(log, index=False)
+    else:
+        rows.to_csv(log, mode="a", header=not os.path.exists(log), index=False)
     print(sysm.card(new[-1]))
     print(f"\nlogged {len(new)} row(s) -> {log}; retrains so far: {sysm.n_retrains}")
 

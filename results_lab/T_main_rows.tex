@@ -1,0 +1,43 @@
+% TABLE tab:chr
+Raw quantile band & 0.803 & 3 & 2 & 4 \\
+Global CQR & 0.795 & 1 & 2 & 2 \\
+ACI & 0.800 & 0 & 1 & 1 \\
+Regime CQR (static) & 0.810 & 0 & 2 & 0 \\
+\textbf{Regime CQR (ours)} & 0.796 & 1 & 2 & 2 \\
+Regime$\times$coupling & 0.795 & 1 & 1 & 2 \\
+\midrule
+Global CQR, re-seeded & 0.803 & 0 & 2 & 1 \\
+Regime CQR, re-seeded & 0.805 & 0 & 0 & 0 \\
+% TABLE tab:regime
+Raw & 0.809 & 0.837 & 0.812 & 0.825 & 0.776 & 0.739 & 4.03 & 12/36 \\
+Global CQR & 0.785 & 0.833 & 0.807 & 0.799 & 0.805 & 0.761 & 2.70 & 6/36 \\
+ACI & 0.774 & 0.847 & 0.845 & 0.784 & 0.813 & 0.819 & 3.06 & 4/36 \\
+Regime (static) & 0.807 & 0.838 & 0.805 & 0.815 & 0.820 & 0.767 & 2.36 & 3/36 \\
+\textbf{Regime (ours)} & \textbf{0.798} & \textbf{0.798} & \textbf{0.798} & \textbf{0.798} & \textbf{0.800} & \textbf{0.779} & \textbf{1.05} & \textbf{1/36} \\
+Regime $\times$ coupling & 0.797 & 0.809 & 0.798 & 0.795 & 0.787 & 0.783 & 1.19 & 0/36 \\
+\midrule
+Global CQR, re-seeded & 0.792 & 0.835 & 0.818 & 0.801 & 0.820 & 0.775 & 2.59 & 3/36 \\
+Regime, re-seeded & 0.800 & 0.833 & 0.801 & 0.807 & 0.811 & 0.779 & 1.58 & 0/36 \\
+% TABLE tab:model
+GBM & 2.55 & 0.99 & 1.44 & 1.26 & 0.76 & 1.10 \\
+GARCH-t & 3.52 & 0.53 & 2.03 & 1.30 & 0.49 & 1.25 \\
+LSTM & 2.09 & 1.75 & 1.10 & 2.60 & 1.42 & 1.54 \\
+CNN-Transformer & 4.72 & 1.83 & 2.82 & 4.26 & 1.77 & 1.51 \\
+Ensemble (GBM+GARCH) & 3.90 & 0.55 & 1.99 & 1.44 & 0.98 & 1.24 \\
+Ensemble (4 models) & 3.08 & 0.56 & 1.57 & 1.69 & 0.90 & 1.33 \\
+% TABLE tab:base
+SWC & 2.60 & 4.40 & 2.79 & 5.89 & 4 & 1.01 \\
+TWC & 2.83 & 4.37 & 2.87 & 5.26 & 3 & 1.04 \\
+RWC (paper tuning) & 2.79 & 4.57 & 2.78 & 5.35 & 3 & 1.05 \\
+RWC (regime-tuned) & 1.98 & 3.38 & 2.21 & 4.47 & 0 & 1.04 \\
+Global CQR & 2.56 & 4.85 & 2.73 & 5.78 & 3 & 0.99 \\
+ACI & 3.01 & 4.06 & 2.94 & 5.64 & 2 & 1.05 \\
+\textbf{Regime (ours)} & \textbf{1.07} & \textbf{1.96} & \textbf{1.82} & \textbf{3.67} & \textbf{0} & \textbf{1.00} \\
+% TABLE tab:norm
+Raw band & 3.72 & 3.81 & 8 & 0.0781 & 0.0515 \\
+Global CQR & 2.56 & 2.73 & 3 & 0.0779 & 0.0516 \\
+ACI & 3.01 & 2.94 & 2 & 0.0786 & 0.0542 \\
+RWC (reg.-tuned) & 1.98 & 2.21 & 0 & 0.0785 & 0.0541 \\
+Vol-norm. CQR & 2.33 & 2.53 & 3 & 0.0779 & 0.0514 \\
+Width-norm. CQR & 2.29 & 2.54 & 3 & 0.0779 & 0.0516 \\
+\textbf{Regime (ours)} & \textbf{1.07} & \textbf{1.82} & \textbf{0} & 0.0780 & 0.0519 \\

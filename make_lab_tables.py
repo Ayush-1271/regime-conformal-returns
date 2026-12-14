@@ -10,7 +10,7 @@ import pandas as pd
 
 M = pd.read_csv("results_lab/main_summary.csv", index_col=0)
 P = pd.read_csv("results_lab/panel_summary.csv", index_col=0)
-ORDER = [("Global CQR (post hoc)", "Global CQR"), ("\\textbf{Regime (base)}", "Regime base (K3,RV20,m750,n60)"),
+ORDER = [("Global CQR", "Global CQR"), ("\\textbf{Regime (base)}", "Regime base (K3,RV20,m750,n60)"),
          ("$K=2$ regimes", "Ablation K=2"), ("$K=4$ regimes", "Ablation K=4"), ("$K=5$ regimes", "Ablation K=5"),
          ("Window $m=250$", "Ablation m=250"), ("Window $m=500$", "Ablation m=500"),
          ("Window $m=1000$", "Ablation m=1000"), ("Window $m=1500$", "Ablation m=1500"),

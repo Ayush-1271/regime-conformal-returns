@@ -12,8 +12,12 @@ live/
 
 # local backups, archives, superseded runs
 backup_paper_20261213/
+backup_*/
 results_v1/
 *.zip
+
+# original prediction files kept by rolling_replay.py (their values are also in the *_reseed columns)
+**/predictions_reseed.csv
 
 # LaTeX build files
 *.aux

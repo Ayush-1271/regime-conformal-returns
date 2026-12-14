@@ -96,6 +96,8 @@ def per_series(results, backend="gbm"):
               "Regime CQR (ours)": (T["regime_online_lo"].values, T["regime_online_hi"].values),
               "Vol-normalised CQR": (q10[pos] - cv * sv[pos], q90[pos] + cv * sv[pos]),
               "Width-normalised CQR": (q10[pos] - cw * sw[pos], q90[pos] + cw * sw[pos])}
+        if "regime_online_reseed_lo" in T:          # earlier design of the engine, kept for comparison
+            iv["Regime CQR (re-seeded)"] = (T["regime_online_reseed_lo"].values, T["regime_online_reseed_hi"].values)
         for m, (lo, hi) in iv.items():
             rows.append({"series": name, "group": GROUP(name), "method": m, "n_eval": len(pos), **metrics(P, m, lo, hi, pos)})
     return pd.DataFrame(rows)

@@ -248,18 +248,37 @@ def q_for(buf, idx, key, a, min_n):
 
 # ------------------------------------------------------------------ online system
 class OnlineSystem:
-    VARIANTS = ["raw", "global_online", "aci", "regime_static", "regime_online", "regime_coupling_online"]
+    # Calibrators. The *_online / aci intervals use the ROLLING buffer: the scores of the most recent `buf_max`
+    # resolved forecasts, kept across retrainings. The *_reseed versions use the buffer that is re-seeded with the
+    # calibration-day scores at every retraining (the original design, kept for comparison). Until `min_roll`
+    # forecasts have resolved, the rolling calibrators fall back to the re-seeded ones (warm start).
+    VARIANTS = ["raw", "global_online", "aci", "regime_static", "regime_online", "regime_coupling_online",
+                "global_online_reseed", "aci_reseed", "regime_online_reseed", "regime_coupling_online_reseed"]
 
     def __init__(self, forecaster="gbm", h=5, alpha=0.2, retrain_every=63, calib_len=250,
-                 min_n=60, buf_max=750, gamma=0.01, min_train=300):
+                 min_n=60, buf_max=750, gamma=0.01, min_train=300, min_roll=100):
         self.fc, self.h, self.alpha = make_forecaster(forecaster), h, alpha
         self.retrain_every, self.calib_len, self.min_n = retrain_every, calib_len, min_n
         self.buf_max, self.gamma, self.min_train = buf_max, gamma, min_train
         self.last_retrain, self.era_start, self.th = None, 0, None
         self.static, self.online = [], deque(maxlen=buf_max)
         self.aci_alpha = alpha
+        self.min_roll = min_roll
+        self._init_roll()
         self.dir_hist, self.dir_cal = deque(maxlen=150), (0.0, 0.0)   # resolved (P(up), outcome) pairs
         self.store, self.last_t, self.n_retrains = {}, -1, 0
+
+    def _init_roll(self):
+        """Rolling calibration history (not re-seeded at retraining). Also used to upgrade states pickled by an
+        older version: the history is rebuilt from the stored, already resolved forecasts."""
+        self.min_roll = getattr(self, "min_roll", 100)
+        self.roll = deque(maxlen=self.buf_max)
+        self.aci_alpha_roll = getattr(self, "aci_alpha", self.alpha)
+        for p in sorted(getattr(self, "store", {})):
+            rec = self.store[p]
+            if "y" in rec and not np.isnan(rec["y"]):
+                self.roll.append((rec["vol_regime"], rec["stratum"], max(rec["q10"] - rec["y"], rec["y"] - rec["q90"])))
+                rec["_rolled"] = True
 
     # -- retrain + recalibrate -------------------------------------------------
     def _can_retrain(self, t):
@@ -328,20 +347,44 @@ class OnlineSystem:
                 if hasattr(self.fc, "update") and "members" in rec:
                     self.fc.update(rec["members"], y, rec["vol_regime"])
                 self.online.append((rec["vol_regime"], rec["stratum"], max(rec["q10"] - y, y - rec["q90"])))
-                err = float(not (rec["aci_lo"] <= y <= rec["aci_hi"]))
+                lo_s, hi_s = rec.get("aci_reseed_lo", rec["aci_lo"]), rec.get("aci_reseed_hi", rec["aci_hi"])  # old states
+                err = float(not (lo_s <= y <= hi_s))
                 self.aci_alpha = float(np.clip(self.aci_alpha + self.gamma * (self.alpha - err), 0.001, 0.999))
+        # 1b) rolling history: every resolved forecast, across retrainings
+        if not hasattr(self, "roll"):
+            self._init_roll()
+        if r in self.store and not self.store[r].get("_rolled", False):
+            rec_r, y_r = self.store[r], float(df["y"].iloc[r])
+            if not np.isnan(y_r):
+                rec_r["_rolled"] = True
+                self.roll.append((rec_r["vol_regime"], rec_r["stratum"], max(rec_r["q10"] - y_r, y_r - rec_r["q90"])))
+                if "aci_lo" in rec_r:
+                    err = float(not (rec_r["aci_lo"] <= y_r <= rec_r["aci_hi"]))
+                    self.aci_alpha_roll = float(np.clip(self.aci_alpha_roll + self.gamma * (self.alpha - err), 0.001, 0.999))
         # 2) predict now
         st = apply_regimes(df.iloc[[t]], self.th).iloc[0]
         sv, svc, a = st["vol_regime"], st["stratum"], self.alpha
         q = self.fc.predict(df, [t], [sv])[0]
         allo = np.array([b[2] for b in self.online])
-        Q = {"raw": 0.0, "global_online": cq(allo, a), "aci": cq(allo, self.aci_alpha)}
+        Qs = {"global_online": cq(allo, a), "aci": cq(allo, self.aci_alpha)}            # re-seeded buffer
+        Qs["regime_online"], n_reg_s = q_for(self.online, 0, sv, a, self.min_n)
+        Qs["regime_coupling_online"], n_rc_s = q_for(self.online, 1, svc, a, self.min_n)
+        warm = len(self.roll) < self.min_roll
+        if warm:                                                                         # warm start
+            Qr, n_reg, n_rc, a_used = dict(Qs), n_reg_s, n_rc_s, self.aci_alpha
+        else:
+            allr = np.array([b[2] for b in self.roll])
+            Qr = {"global_online": cq(allr, a), "aci": cq(allr, self.aci_alpha_roll)}
+            Qr["regime_online"], n_reg = q_for(self.roll, 0, sv, a, self.min_n)
+            Qr["regime_coupling_online"], n_rc = q_for(self.roll, 1, svc, a, self.min_n)
+            a_used = self.aci_alpha_roll
+        Q = {"raw": 0.0, **Qr}
         Q["regime_static"], _ = q_for(self.static, 0, sv, a, self.min_n)
-        Q["regime_online"], n_reg = q_for(self.online, 0, sv, a, self.min_n)
-        Q["regime_coupling_online"], n_rc = q_for(self.online, 1, svc, a, self.min_n)
+        for k, v in Qs.items():
+            Q[f"{k}_reseed"] = v
         rec = {"date": df.index[t], "pos": t, "q10": q[0], "q50": q[1], "q90": q[2],
                "vol_regime": sv, "coupling": st["coupling"], "stratum": svc,
-               "n_calib_regime": n_reg, "n_calib_stratum": n_rc, "aci_alpha": self.aci_alpha,
+               "n_calib_regime": n_reg, "n_calib_stratum": n_rc, "aci_alpha": a_used,
                "retrain_date": df.index[self.last_retrain]}
         for k, v in Q.items():
             rec[f"{k}_lo"], rec[f"{k}_hi"] = q[0] - v, q[2] + v
@@ -356,6 +399,8 @@ class OnlineSystem:
             rec["members"] = self.fc.last_members[0]
             for nme, w in zip(self.fc.names, self.fc.last_w[0]):
                 rec[f"w_{nme}"] = float(w)
+        rec["n_calib_regime_reseed"], rec["n_calib_stratum_reseed"] = n_reg_s, n_rc_s
+        rec["aci_alpha_reseed"], rec["calib_warmup"] = self.aci_alpha, bool(warm)
         # outcome y is registered h steps later (see "learn" block above), exactly as in live use: no peeking
         self.store[t] = rec
         self.last_t = t
@@ -364,7 +409,7 @@ class OnlineSystem:
     # -- reporting ---------------------------------------------------------------
     def records(self):
         df = pd.DataFrame([r for r in self.store.values()]).set_index("date")
-        return df.drop(columns=["members"], errors="ignore")
+        return df.drop(columns=["members", "_rolled"], errors="ignore")
 
     def regime_coverage(self, regime, variant="regime_online"):
         r = [x for x in self.store.values() if x["vol_regime"] == regime and "y" in x]

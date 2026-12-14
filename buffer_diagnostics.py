@@ -1,10 +1,11 @@
 """
 buffer_diagnostics.py: how many same-regime scores the regime calibrator actually uses, and how often it falls back
-to the pooled scores (fewer than 60 of the current regime), for the engine and the post-hoc versions.
+to the pooled scores (fewer than 60 of the current regime), for the rolling (current engine) and the re-seeded (earlier) buffer.
 
-Engine (engine.OnlineSystem): at every retraining the buffer is re-seeded with the 250 calibration-day scores of the
-refitted model (regimes from the new cut-offs); resolved scores of the current era are then appended. Post hoc
-(schmitt_baseline.reg_ours): the 750 most recent resolved forecast rows, no re-seeding.
+Rolling buffer (engine default, *_online columns): the 750 most recent resolved forecasts, kept across retrainings
+(used once at least 100 have resolved). Re-seeded buffer (*_reseed columns, the earlier design): at every retraining
+the buffer is re-seeded with the 250 calibration-day scores of the refitted model (regimes from the new cut-offs) and
+resolved scores of the current era are appended.
 
     python buffer_diagnostics.py      -> results_extra/buffer_diagnostics.md   (GBM runs; the labels are shared by all forecasters)
 """
@@ -33,10 +34,10 @@ def engine_counts(P_all, df):
     return D[D.labelled]
 
 
-def posthoc_counts(P):
+def rolling_counts(P):
     R = P.vol_regime.values
     rows = []
-    for t in range(BURN, len(P)):
+    for t in range(104, len(P)):                     # rolling buffer is used once 100 forecasts have resolved
         lo = max(0, t - H - M_POSTHOC + 1)
         rows.append({"regime": R[t], "date": P.date.iloc[t], "n": int((R[lo:t - H + 1] == R[t]).sum())})
     return pd.DataFrame(rows)
@@ -49,14 +50,17 @@ if __name__ == "__main__":
     out = ["# Calibration-buffer diagnostics (GBM runs)\n", "fallback = share of forecast days whose regime has fewer than 60 scores (pooled scores used)\n"]
     for m in ("IN", "US"):
         A = pd.read_csv(f"results/{m}_gbm/predictions.csv", parse_dates=["date"])
+        if "n_calib_regime_reseed" in A:                 # current engine output: re-seeded counts under *_reseed
+            A = A.assign(n_calib_regime=A.n_calib_regime_reseed)
         E = engine_counts(A, frames[m])
         P = A.dropna(subset=["y"]).sort_values("date").reset_index(drop=True)
-        Q = posthoc_counts(P)
-        for name, D in (("engine, whole period", E), ("engine, test 2016+", E[E.date >= TEST_START]), ("post hoc, test 2016+", Q[Q.date >= TEST_START])):
+        Q = rolling_counts(P)
+        for name, D in (("re-seeded, whole period", E), ("re-seeded, test 2016+", E[E.date >= TEST_START]),
+                        ("rolling, whole period", Q), ("rolling, test 2016+", Q[Q.date >= TEST_START])):
             fb = D.groupby("regime").n.apply(lambda x: (x < MIN_N).mean())
             med = D.groupby("regime").n.median()
             out.append(f"- {m} {name}: fallback " + ", ".join(f"{r} {fb[r]:.3f}" for r in ("Low", "Med", "High"))
                        + "; median same-regime scores " + ", ".join(f"{r} {med[r]:.0f}" for r in ("Low", "Med", "High")))
-        out.append(f"- {m} engine: largest buffer {int(E.buffer.max())} scores")
+        out.append(f"- {m} re-seeded: largest buffer {int(E.buffer.max())} scores")
     open("results_extra/buffer_diagnostics.md", "w").write("\n".join(out) + "\n")
     print("\n".join(out))

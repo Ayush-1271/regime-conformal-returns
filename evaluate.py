@@ -6,7 +6,8 @@ from scipy.stats import chi2
 
 VARIANT_LABELS = {"raw": "Raw quantile band", "global_online": "Global CQR (rolling)", "aci": "ACI (Gibbs-Candes)",
                   "regime_static": "Regime CQR (static)", "regime_online": "Regime CQR (online)",
-                  "regime_coupling_online": "Regime x coupling CQR (online)"}
+                  "regime_coupling_online": "Regime x coupling CQR (online)",
+                  "global_online_reseed": "Global CQR (re-seeded)", "regime_online_reseed": "Regime CQR (re-seeded)"}
 
 
 def _ll(p, n, x):  # log-likelihood of x violations in n trials at rate p (safe at 0 and 1)
@@ -49,6 +50,8 @@ def summarize(rec, h=5, alpha=0.2):
     rows, per_regime = [], []
     no = rec.iloc[::h]                                    # non-overlapping subset for the tests
     for v, label in VARIANT_LABELS.items():
+        if f"{v}_lo" not in rec:                          # older prediction files have no re-seeded columns
+            continue
         lo, hi = rec[f"{v}_lo"], rec[f"{v}_hi"]
         viol_all = ((rec["y"] < lo) | (rec["y"] > hi)).astype(int)
         viol_no = ((no["y"] < no[f"{v}_lo"]) | (no["y"] > no[f"{v}_hi"])).astype(int).values
@@ -98,10 +101,11 @@ def make_plots(rec, outdir, h=5, alpha=0.2, title=""):
     os.makedirs(outdir, exist_ok=True)
     _, pr = summarize(rec, h, alpha)
     regs = [r for r in ["Low", "Med", "High"] if r in set(pr["regime"])]
-    fig, ax = plt.subplots(figsize=(9, 4.5)); w = 0.13
-    for i, (v, lab) in enumerate(VARIANT_LABELS.items()):
+    shown = [(v, lab) for v, lab in VARIANT_LABELS.items() if f"{v}_lo" in rec]
+    fig, ax = plt.subplots(figsize=(9, 4.5)); w = 0.8 / len(shown)
+    for i, (v, lab) in enumerate(shown):
         vals = [pr[(pr.method == lab) & (pr.regime == r)]["coverage"].values[0] for r in regs]
-        ax.bar(np.arange(len(regs)) + (i - 2.5) * w, vals, w, label=lab)
+        ax.bar(np.arange(len(regs)) + (i - (len(shown) - 1) / 2) * w, vals, w, label=lab)
     ax.axhline(1 - alpha, color="k", ls="--", lw=1, label=f"target {1 - alpha:.0%}")
     ax.set_xticks(range(len(regs))); ax.set_xticklabels([f"{r} vol" for r in regs]); ax.set_ylim(0.4, 1.0)
     ax.set_ylabel("Empirical coverage"); ax.set_title(f"Coverage by volatility regime {title}")

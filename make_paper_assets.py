@@ -18,7 +18,8 @@ ALPHA, H = 0.2, 5
 REGS = ["Low", "Med", "High"]
 SHORT = {"Raw quantile band": "Raw", "Global CQR (rolling)": "Global CQR", "ACI (Gibbs-Candes)": "ACI",
          "Regime CQR (static)": "Regime (static)", "Regime CQR (online)": "Regime (online)",
-         "Regime x coupling CQR (online)": "Regime x coupling"}
+         "Regime x coupling CQR (online)": "Regime x coupling",
+         "Global CQR (re-seeded)": "Global CQR (re-seeded)", "Regime CQR (re-seeded)": "Regime (re-seeded)"}
 MODELS = {"gbm": "GBM", "garch": "GARCH-t", "torch": "CNN-Transformer", "lstm": "LSTM",
           "ensemble_light": "Ensemble (GBM+GARCH)", "ensemble": "Ensemble (4 models)"}
 MKT = {"IN": "India (Nifty 50)", "US": "US (S&P 500)"}

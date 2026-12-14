@@ -1,69 +1,23 @@
-UK_FTSE (index): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-JP_N225 (index): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-DE_DAX (index): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-AAPL (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-MSFT (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-JPM (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-XOM (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-JNJ (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-PG (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-KO (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-WMT (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-CAT (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-HD (us_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-RELIANCE (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-TCS (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-HDFCBANK (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-INFY (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-ICICIBANK (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-ITC (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-LT (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-SBIN (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-HINDUNILVR (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-BHARTIARTL (in_stock): FAILED MergeError: incompatible merge keys [0] dtype('<M8[s]') and dtype('<M8[ms]'), must be the same type
-UK_FTSE (index): rows=4789, eval days=3771, retrains=30, 254s
-JP_N225 (index): rows=4628, eval days=3649, retrains=29, 243s
-DE_DAX (index): rows=4810, eval days=3785, retrains=31, 256s
-AAPL (us_stock): rows=4767, eval days=3753, retrains=30, 283s
-MSFT (us_stock): rows=4767, eval days=3753, retrains=30, 302s
-JPM (us_stock): rows=4767, eval days=3753, retrains=30, 298s
-XOM (us_stock): rows=4767, eval days=3753, retrains=30, 305s
-JNJ (us_stock): rows=4767, eval days=3753, retrains=30, 312s
-PG (us_stock): rows=4767, eval days=3753, retrains=30, 337s
-KO (us_stock): rows=4767, eval days=3753, retrains=30, 296s
-WMT (us_stock): rows=4767, eval days=3753, retrains=30, 295s
-CAT (us_stock): rows=4767, eval days=3753, retrains=30, 276s
-HD (us_stock): rows=4767, eval days=3753, retrains=30, 245s
-RELIANCE (in_stock): rows=4671, eval days=3681, retrains=30, 242s
-TCS (in_stock): rows=4671, eval days=3681, retrains=30, 244s
-HDFCBANK (in_stock): rows=4671, eval days=3681, retrains=30, 245s
-INFY (in_stock): rows=4671, eval days=3681, retrains=30, 232s
-ICICIBANK (in_stock): rows=4671, eval days=3681, retrains=30, 232s
-ITC (in_stock): rows=4671, eval days=3681, retrains=30, 224s
-LT (in_stock): rows=4671, eval days=3681, retrains=30, 201s
-SBIN (in_stock): rows=4671, eval days=3681, retrains=30, 203s
-HINDUNILVR (in_stock): rows=4671, eval days=3681, retrains=30, 188s
-BHARTIARTL (in_stock): rows=4671, eval days=3681, retrains=30, 189s
-UK_FTSE (index, lstm): rows=4789, eval days=3771, retrains=30, 91s
-JP_N225 (index, lstm): rows=4628, eval days=3649, retrains=29, 100s
-DE_DAX (index, lstm): rows=4810, eval days=3785, retrains=31, 144s
-AAPL (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 129s
-MSFT (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 116s
-JPM (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 90s
-XOM (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 88s
-JNJ (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 105s
-PG (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 95s
-KO (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 93s
-WMT (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 87s
-CAT (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 93s
-HD (us_stock, lstm): rows=4767, eval days=3753, retrains=30, 94s
-RELIANCE (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 93s
-TCS (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 89s
-HDFCBANK (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 90s
-INFY (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 95s
-ICICIBANK (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 91s
-ITC (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 92s
-LT (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 93s
-SBIN (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 91s
-HINDUNILVR (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 87s
-BHARTIARTL (in_stock, lstm): rows=4671, eval days=3681, retrains=30, 91s
+HD (us_stock, garch): rows=4767, eval days=3753, retrains=30, 19s
+UK_FTSE (index, garch): rows=4789, eval days=3771, retrains=30, 20s
+RELIANCE (in_stock, garch): rows=4671, eval days=3681, retrains=30, 21s
+JP_N225 (index, garch): rows=4628, eval days=3649, retrains=29, 21s
+TCS (in_stock, garch): rows=4671, eval days=3681, retrains=30, 19s
+DE_DAX (index, garch): rows=4810, eval days=3785, retrains=31, 19s
+HDFCBANK (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+AAPL (us_stock, garch): rows=4767, eval days=3753, retrains=30, 20s
+INFY (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+MSFT (us_stock, garch): rows=4767, eval days=3753, retrains=30, 20s
+JPM (us_stock, garch): rows=4767, eval days=3753, retrains=30, 18s
+ICICIBANK (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+ITC (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+XOM (us_stock, garch): rows=4767, eval days=3753, retrains=30, 20s
+JNJ (us_stock, garch): rows=4767, eval days=3753, retrains=30, 19s
+LT (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+SBIN (in_stock, garch): rows=4671, eval days=3681, retrains=30, 18s
+PG (us_stock, garch): rows=4767, eval days=3753, retrains=30, 19s
+HINDUNILVR (in_stock, garch): rows=4671, eval days=3681, retrains=30, 20s
+KO (us_stock, garch): rows=4767, eval days=3753, retrains=30, 20s
+BHARTIARTL (in_stock, garch): rows=4671, eval days=3681, retrains=30, 19s
+WMT (us_stock, garch): rows=4767, eval days=3753, retrains=30, 19s
+CAT (us_stock, garch): rows=4767, eval days=3753, retrains=30, 18s
