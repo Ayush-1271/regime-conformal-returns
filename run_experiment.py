@@ -4,7 +4,7 @@ run_experiment.py: walk-forward experiment (the model keeps retraining + recalib
     python run_experiment.py --synthetic --backend gbm          # smoke test, no network
     python run_experiment.py --target IN --backend gbm          # real data, India target (run locally)
     python run_experiment.py --target US --backend torch        # CNN+Transformer
-Outputs go to results/<target>_<backend>/ (CSV tables, PNG plots, summary.md).
+Outputs go to results/<target>_<backend>/ (CSV tables, PNG plots, summary.md, the latest forecast card in card.txt).
 """
 import argparse, os, time
 import pandas as pd
@@ -42,7 +42,8 @@ for i in range(t0, n):                      # time only moves forward: predictio
         print(f"  step {i - t0}/{n - t0}  retrains={sysm.n_retrains}  elapsed={time.time() - tic:.0f}s", flush=True)
 print(f"retrains: {sysm.n_retrains}")
 
-rec = attach_truth(sysm.records(), df)
+allrec = sysm.records()
+rec = attach_truth(allrec, df)
 tab, per_reg = summarize(rec, H, ALPHA)
 dirt = direction_table(rec)
 out = f"results/{'synthetic' if a.synthetic else a.target}_{a.backend}"
@@ -51,6 +52,10 @@ tab.to_csv(f"{out}/overall.csv", index=False); per_reg.to_csv(f"{out}/per_regime
 dirt.to_csv(f"{out}/direction.csv", index=False); rec.to_csv(f"{out}/predictions.csv")
 make_plots(rec, out, H, ALPHA, title=f"({a.target}, {a.backend})")
 stress = stress_table(rec, a.target); stress.to_csv(f"{out}/stress_windows.csv", index=False)
+allrec[~allrec.index.isin(rec.index)].to_csv(f"{out}/latest_forecasts.csv")   # forecasts whose outcome is not known yet
+card = sysm.card(sysm.store[sysm.last_t])
+with open(f"{out}/card.txt", "w") as f:
+    f.write(card + "\n")
 
 pd.set_option("display.width", 200); pd.set_option("display.float_format", lambda x: f"{x:.3f}")
 print("\n=== Overall interval quality (80% target; tests on non-overlapping 5-day samples) ===")
@@ -68,7 +73,7 @@ wcols = [c for c in rec.columns if c.startswith("w_")]
 if wcols:
     print("\n=== Average ensemble weight by regime (who the ensemble trusted, and where) ===")
     print(rec.groupby("vol_regime")[wcols].mean().to_string())
-print("\n" + sysm.card(sysm.store[sysm.last_t]))
+print("\n" + card)
 with open(f"{out}/summary.md", "w") as f:
     f.write(f"# Results: {a.target}, backend={a.backend}\n\n## Overall\n{tab.to_markdown(index=False)}\n\n"
             f"## Per regime\n{per_reg.to_markdown(index=False)}\n\n## Direction\n{dirt.to_markdown(index=False)}\n")

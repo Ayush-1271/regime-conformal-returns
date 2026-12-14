@@ -1,0 +1,12 @@
+=== Forecast card: 2026-12-11 (horizon 5d) ===
+Trend call      : NO CALL (no reliable directional edge)
+Median forecast : +0.40%   (P(up) = 43%, base rate of recent resolved forecasts)
+80% interval     : [-3.43%, +3.19%]  (raw model band: [-3.49%, +3.25%])
+Regime          : Med volatility, LowCoupling cross-market coupling
+Assumptions     : future resembles the 224 same-regime days among the last 750 resolved forecasts (approx. exchangeable within regime);
+                  thresholds & model last refit 2026-11-20
+Track record    : this regime's intervals covered 80% over 776 resolved forecasts (target 80%)
+Model trust     : gbm 49%, garch 51% (this regime)
+Direction skill : not demonstrated on recent resolved forecasts, so no trend lean is shown
+Confidence note : adequate calibration sample
+Not financial advice.

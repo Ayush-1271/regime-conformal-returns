@@ -87,10 +87,14 @@ def direction_table(rec, variant="regime_online"):
                "call_rate": called.mean(), "acc_when_called": acc_called, "base_rate_up": up.mean()}
         if "p_up" in r:                                   # confidence-thresholded calls using P(up)
             conf = (r["p_up"] >= 0.6) | (r["p_up"] <= 0.4)
+            if "dir_skill" in r:                          # calls are only made while the direction gate is open
+                conf = conf & (r["dir_skill"].astype(str) == "True")
             row["call_rate_p60"] = conf.mean()
             row["acc_p60"] = (((r["p_up"] > 0.5) == up)[conf]).mean() if conf.sum() else np.nan
-            row["brier_p_up"] = float(((r["p_up"] - up.astype(float)) ** 2).mean())
-            row["brier_const"] = float(up.mean() * (1 - up.mean()))      # best constant forecast; p_up must beat this
+            row["brier_p_up"] = float(((r["p_up"] - up.astype(float)) ** 2).mean())      # reported P(up) (after the gate)
+            if "p_up_ungated" in r:                       # calibrated P(up) before the gate replaces it by the base rate
+                row["brier_p_cal"] = float(((r["p_up_ungated"] - up.astype(float)) ** 2).mean())
+            row["brier_const"] = float(up.mean() * (1 - up.mean()))      # best constant forecast in hindsight
         out.append(row)
     return pd.DataFrame(out)
 
@@ -157,6 +161,8 @@ def stress_table(rec, target, alpha=0.2):
         row["dir_acc_median"] = float(((r["q50"] > 0) == up).mean())
         if "p_up" in r:
             conf = (r["p_up"] >= 0.6) | (r["p_up"] <= 0.4)
+            if "dir_skill" in r:                          # calls are only made while the direction gate is open
+                conf = conf & (r["dir_skill"].astype(str) == "True")
             row["call_rate_p60"] = float(conf.mean())
             row["dir_acc_p60"] = float((((r["p_up"] > 0.5) == up)[conf]).mean()) if conf.sum() else np.nan
         rows.append(row)

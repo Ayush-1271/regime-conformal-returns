@@ -1,21 +1,21 @@
 \begin{table}[t]
 \centering\small
-\begin{tabular}{llrrrr}
+\begin{tabular}{llrrrrr}
 \toprule
-Market & Model & Accuracy (median sign) & Always-up baseline & Brier P(up) & Brier constant \\
+Market & Model & Accuracy (median sign) & Always-up baseline & Brier P(up) & Brier P(up) after gate & Brier constant \\
 \midrule
-IN & CNN-Transformer & 0.508 & 0.570 & 0.249 & 0.245 \\
-IN & Ensemble (4 models) & 0.549 & 0.570 & 0.249 & 0.245 \\
-IN & Ensemble (GBM+GARCH) & 0.562 & 0.570 & 0.249 & 0.245 \\
-IN & GARCH-t & 0.570 & 0.570 & 0.249 & 0.245 \\
-IN & GBM & 0.538 & 0.570 & 0.249 & 0.245 \\
-IN & LSTM & 0.532 & 0.570 & 0.249 & 0.245 \\
-US & CNN-Transformer & 0.539 & 0.603 & 0.245 & 0.239 \\
-US & Ensemble (4 models) & 0.565 & 0.603 & 0.244 & 0.239 \\
-US & Ensemble (GBM+GARCH) & 0.595 & 0.603 & 0.244 & 0.239 \\
-US & GARCH-t & 0.603 & 0.603 & 0.244 & 0.239 \\
-US & GBM & 0.576 & 0.603 & 0.245 & 0.239 \\
-US & LSTM & 0.544 & 0.603 & 0.244 & 0.239 \\
+IN & CNN-Transformer & 0.508 & 0.570 & 0.254 & 0.249 & 0.245 \\
+IN & Ensemble (4 models) & 0.549 & 0.570 & 0.248 & 0.249 & 0.245 \\
+IN & Ensemble (GBM+GARCH) & 0.562 & 0.570 & 0.248 & 0.249 & 0.245 \\
+IN & GARCH-t & 0.570 & 0.570 & 0.249 & 0.249 & 0.245 \\
+IN & GBM & 0.538 & 0.570 & 0.248 & 0.249 & 0.245 \\
+IN & LSTM & 0.532 & 0.570 & 0.250 & 0.249 & 0.245 \\
+US & CNN-Transformer & 0.539 & 0.603 & 0.251 & 0.245 & 0.239 \\
+US & Ensemble (4 models) & 0.565 & 0.603 & 0.246 & 0.244 & 0.239 \\
+US & Ensemble (GBM+GARCH) & 0.595 & 0.603 & 0.244 & 0.244 & 0.239 \\
+US & GARCH-t & 0.603 & 0.603 & 0.244 & 0.244 & 0.239 \\
+US & GBM & 0.576 & 0.603 & 0.244 & 0.245 & 0.239 \\
+US & LSTM & 0.544 & 0.603 & 0.244 & 0.244 & 0.239 \\
 \bottomrule
 \end{tabular}
 \caption{Directional skill: no model beats the always-up baseline or the constant-probability Brier score.}

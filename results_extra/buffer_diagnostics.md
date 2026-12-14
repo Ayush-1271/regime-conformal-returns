@@ -12,3 +12,8 @@ fallback = share of forecast days whose regime has fewer than 60 scores (pooled 
 - US rolling, whole period: fallback Low 0.000, Med 0.051, High 0.079; median same-regime scores Low 475, Med 237, High 246
 - US rolling, test 2016+: fallback Low 0.000, Med 0.000, High 0.044; median same-regime scores Low 480, Med 275, High 248
 - US re-seeded: largest buffer 371 scores
+
+# Regime gap (mean |coverage - 0.8| over the three regimes, pp), rolling vs re-seeded buffer, 12 main runs
+- 2012-2015: regime rolling 3.36, regime re-seeded 4.48, global rolling 4.66, global re-seeded 4.56; rolling better than re-seeded in 9 of 12 runs
+- 2013-2015: regime rolling 3.66, regime re-seeded 4.09, global rolling 4.67, global re-seeded 4.36; rolling better than re-seeded in 8 of 12 runs
+- 2016+: regime rolling 1.07, regime re-seeded 1.26, global rolling 2.56, global re-seeded 2.64; rolling better than re-seeded in 8 of 12 runs

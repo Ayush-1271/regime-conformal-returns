@@ -107,12 +107,12 @@ for b in ("glob", "aci"):
     d = (D[b] - D.reg).values
     lo, hi = np.percentile([rng.choice(d, len(d)).mean() for _ in range(10000)], [2.5, 97.5])
     if b == "glob":
-        has("run-level global", f"closer to 80\\% than global CQR in {int((d > 0).sum())} of 12 runs (mean reduction {f2(d.mean())} pp, bootstrap 95\\% interval {f2(lo)}--{f2(hi)}; Wilcoxon signed-rank $p={wilcoxon(d, alternative='greater').pvalue:.4f}$)")
+        has("run-level global", f"closer to 80\\% than global CQR in {int((d > 0).sum())} of 12 runs (mean reduction {f2(d.mean())} pp, bootstrap 95\\% interval {f2(lo)}--{f2(hi)}; one-sided Wilcoxon signed-rank $p={wilcoxon(d, alternative='greater').pvalue:.4f}$)")
         ins = D.index.str.startswith("IN")
         has("per market", f"the gain is {f2(d[ins].mean())} pp in India and {f2(d[~ins].mean())} pp in the US, with all six runs of each market in favour")
         check("all six each", (d[ins] > 0).all() and (d[~ins] > 0).all())
     else:
-        has("run-level ACI", f"closer than ACI in {int((d > 0).sum())} of 12 ({f2(d.mean())} pp, interval {f2(lo)}--{f2(hi)}; Wilcoxon $p={wilcoxon(d, alternative='greater').pvalue:.3f}$; sign test $p={binomtest(int((d > 0).sum()), 12, .5, alternative='greater').pvalue:.2f}$)")
+        has("run-level ACI", f"closer than ACI in {int((d > 0).sum())} of 12 ({f2(d.mean())} pp, interval {f2(lo)}--{f2(hi)}; one-sided Wilcoxon $p={wilcoxon(d, alternative='greater').pvalue:.3f}$ and sign test $p={binomtest(int((d > 0).sum()), 12, .5, alternative='greater').pvalue:.2f}$)")
 ratio = D.wr / D.wg
 has("pooled width", f"the mean width is {f4(D.wr.mean())} against {f4(D.wg.mean())} (+{100 * (D.wr.mean() / D.wg.mean() - 1):.1f}\\%; the per-run ratio averages {f3(ratio.mean())} and never exceeds {f3(ratio.max())})")
 wl = [np.mean([((X.regime_online_hi - X.regime_online_lo)[X.vol_regime == r].mean() / (X.global_online_hi - X.global_online_lo)[X.vol_regime == r].mean()) for X in R.values()]) for r in REG]
@@ -143,9 +143,9 @@ pv = lambda col: PR.pivot_table(index=["mkt", "model"], columns="method", values
 g3b, g5b = pv("reg_mae_pp"), pv("q5_mae_pp")
 wn = lambda Mx, b: int((Mx["REG_ours"] < Mx[b]).sum())
 has("base sentence", f"stratification ({f2(B.loc['REG_ours', 'reg_mae_pp'])} pp) is smaller than regime-tuned RWC ({f2(B.loc['RWC_regtuned', 'reg_mae_pp'])}), RWC tuned with the paper's objective ({f2(B.loc['RWC_orig', 'reg_mae_pp'])}), TWC ({f2(B.loc['TWC', 'reg_mae_pp'])}), SWC ({f2(B.loc['SWC', 'reg_mae_pp'])}), global CQR ({f2(B.loc['GlobalCQR(engine)', 'reg_mae_pp'])}) and ACI ({f2(B.loc['ACI(engine)', 'reg_mae_pp'])}), in {wn(g3b, 'RWC_regtuned')}, {wn(g3b, 'RWC_orig')}, {wn(g3b, 'TWC')}, {wn(g3b, 'SWC')}, {wn(g3b, 'GlobalCQR(engine)')} and {wn(g3b, 'ACI(engine)')} of the 12 runs")
-has("worst", f"Its worst regime deviation ({f2(B.loc['REG_ours', 'reg_maxdev_pp'])} pp) is less than half that of global CQR ({f2(B.loc['GlobalCQR(engine)', 'reg_maxdev_pp'])})")
+has("worst", f"Its worst regime deviation per run ({f2(B.loc['REG_ours', 'reg_maxdev_pp'])} pp on average) is less than half that of global CQR ({f2(B.loc['GlobalCQR(engine)', 'reg_maxdev_pp'])})")
 check("less than half", B.loc["REG_ours", "reg_maxdev_pp"] < B.loc["GlobalCQR(engine)", "reg_maxdev_pp"] / 2)
-has("worst in discussion", f"falls from {f2(B.loc['GlobalCQR(engine)', 'reg_maxdev_pp'])} pp with global CQR to {f2(B.loc['REG_ours', 'reg_maxdev_pp'])} pp")
+has("worst in discussion", f"falls on average from {f2(B.loc['GlobalCQR(engine)', 'reg_maxdev_pp'])} pp with global CQR to {f2(B.loc['REG_ours', 'reg_maxdev_pp'])} pp")
 has("quintile", f"({f2(B.loc['REG_ours', 'q5_mae_pp'])} versus {f2(B.loc['RWC_regtuned', 'q5_mae_pp'])} pp; {wn(g5b, 'RWC_regtuned')} of 12 runs)")
 has("quintile orig/global", f"RWC with the paper's tuning ({wn(g5b, 'RWC_orig')} of 12 runs); it remains clear against global CQR ({wn(g5b, 'GlobalCQR(engine)')} of 12)")
 for m, txt in (("IN", "(regime gap "), ("US", "small in the US (")):
@@ -196,7 +196,7 @@ has("2022/2025", f"stays between {f2(v.min())} and {f2(v.max())}")
 T7 = pd.read_csv("paper_assets/tables/T7_direction.csv")
 for m in ("IN", "US"):
     x = T7[T7.Market == m]; has(f"dir {m}", f"{100 * x['Accuracy (median sign)'].min():.1f}--{100 * x['Accuracy (median sign)'].max():.1f}\\% ")
-has("brier", f"worse than the best constant forecast in all {int((T7['Brier P(up)'] > T7['Brier constant']).sum())} runs")
+has("brier", f"worse than that of the best constant forecast in hindsight (the up-rate of the evaluation period) in all {int((T7['Brier P(up)'] > T7['Brier constant']).sum())} runs")
 for lab, k in [("GBM", "GBM"), ("GARCH-$t$", "GARCH-t"), ("LSTM", "LSTM"), ("CNN-Transformer", "CNN-Transformer"), ("Ens. (GBM+GARCH)", "Ensemble (GBM+GARCH)"), ("Ens. (4 models)", "Ensemble (4 models)")]:
     a = T7[(T7.Market == "IN") & (T7.Model == k)].iloc[0]; b = T7[(T7.Market == "US") & (T7.Model == k)].iloc[0]
     has(f"dir row {lab}", f"{lab} & {100 * a['Accuracy (median sign)']:.1f} & {f4(a['Brier P(up)'])} & {100 * b['Accuracy (median sign)']:.1f} & {f4(b['Brier P(up)'])} \\\\")
@@ -304,6 +304,39 @@ has("conclusion width", f"(+{100 * (D.wr.mean() / D.wg.mean() - 1):.1f}\\% in th
 has("discussion width", f"at a cost of $-{abs(min(wrs)):.1f}$ to $+{max(wrs):.1f}\\%$ in mean width")
 has("abstract holdout", f"stratification was farther from nominal coverage than global CQR in {int((dg > 1e-9).sum())} of 12 runs")
 check("rerun check: rolling coverage unchanged", os.path.exists("results_extra/rerun_check.md"))
+
+# review fixes: pre-test-period buffer check, direction gate, forecast card, effect-size range, bootstrap baselines
+BD = open("results_extra/buffer_diagnostics.md").read()
+g = {per: re.search(re.escape(f"- {per}: regime rolling ") + r"([0-9.]+), regime re-seeded ([0-9.]+),.*?in (\d+) of 12 runs", BD).groups()
+     for per in ("2012-2015", "2013-2015")}
+has("pre-test buffer", f"on 2012--2015 the rolling buffer gives a regime gap of {g['2012-2015'][0]} pp against {g['2012-2015'][1]} for the re-seeded one (smaller in {g['2012-2015'][2]} of 12 runs; on 2013--2015, {g['2013-2015'][0]} against {g['2013-2015'][1]}, {g['2013-2015'][2]} of 12)")
+check("pre-test: rolling smaller", all(float(a) < float(b) for a, b, _ in g.values()))
+RL = open("results_extra/run_level_stats.md").read()
+gm = re.search(r"gate open: max ([0-9.]+)%, never open in (\d+) runs; trend call: ([0-9.]+)% to ([0-9.]+)%; strong calls in total: (\d+)", RL).groups()
+has("gate", f"The gate is open on at most {gm[0]}\\% of days in any run and never in {gm[1]} runs; a trend call is made on {gm[2]} to {gm[3]}\\% of days, and never a strong one")
+check("no strong calls", gm[4] == "0")
+CT = open("results/IN_ensemble_light/card.txt").read()
+cm = re.search(r"Median forecast : ([+-][0-9.]+)%\s+\(P\(up\) = (\d+)%, base rate", CT).groups()
+ci = re.search(r"interval\s+: \[([+-][0-9.]+)%, ([+-][0-9.]+)%\]", CT).groups()
+cn = re.search(r"the (\d+) same-regime days among the last (\d+) resolved", CT).groups()
+cc = re.search(r"covered (\d+)% over (\d+) resolved", CT).groups()
+cw = re.search(r"gbm (\d+)%, garch (\d+)%", CT).groups()
+has("card date", "=== Forecast card: 2026-12-11" if False else "India, 11 December 2026")
+check("card is for 2026-12-11", "Forecast card: 2026-12-11" in CT and "NO CALL" in CT and "Med volatility" in CT and "WARNING" not in CT)
+has("card median", f"Median     : {cm[0]}\\% (P(up)={cm[1]}\\%, base rate)")
+has("card interval", f"80\\% interval: [{ci[0].replace('+', '')}\\%, {ci[1]}\\%]")
+has("card calib", f"Calibration: {cn[0]} same-regime scores among\\\\\n\\hspace*{{6.2em}}the last {cn[1]} resolved forecasts")
+has("card track", f"Track record: {cc[0]}\\% coverage over {cc[1]} resolved")
+has("card trust", f"Model trust: GBM {cw[0]}\\%, GARCH {cw[1]}\\%")
+red = [D.glob.mean() - D.reg.mean()]
+for k, b in (("", "gbm"), ("_garch", "garch"), ("_lstm", "lstm")):
+    S_ = pd.read_csv(f"results_panel/panel_summary{k}.csv").set_index("method")
+    red += [S_.loc["Global CQR", c] - S_.loc["Regime CQR (ours)", c] for c in ("reg_gap_pp", "q5_gap_pp")]
+red += [B.loc["GlobalCQR(engine)", "reg_mae_pp"] - B.loc["REG_ours", "reg_mae_pp"], B.loc["GlobalCQR(engine)", "q5_mae_pp"] - B.loc["REG_ours", "q5_mae_pp"]]
+has("effect range", f"the mean coverage error falls by about {min(red):.1f} to {max(red):.1f} percentage points")
+BS = pd.read_csv("results_extra/bootstrap.csv")
+check("bootstrap: five baselines named", sorted(BS.baseline.unique()) == sorted(["Global CQR", "ACI", "Vol-normalised CQR", "Width-normalised CQR", "RWC (regime-tuned)"]))
+has("bootstrap range", f"{f2(BS[BS.market == 'IN'].gap_diff_pp.min())} to {f2(BS[BS.market == 'IN'].gap_diff_pp.max())} pp in India and {f2(BS[BS.market == 'US'].gap_diff_pp.min())} to {f2(BS[BS.market == 'US'].gap_diff_pp.max())} pp in the US")
 
 print(f"{N[0]} checks, {len(FAILS)} failed")
 for f in FAILS:

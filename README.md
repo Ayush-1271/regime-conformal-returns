@@ -14,14 +14,14 @@ Any quantile forecaster is wrapped in an online conformal layer that calibrates 
 | `data_pipeline.py` | Downloads daily closes (yfinance), caches them to `data/raw/*.parquet`, builds time-aligned features |
 | `engine.py` | Forecasters (GBM, GARCH-t, LSTM, CNN-Transformer, two ensembles) and the online calibrators. Rolling-buffer calibrators are written under the plain names (`regime_online_lo`, ...); the earlier re-seeded buffer is kept under `*_reseed` |
 | `evaluate.py` | Coverage, Kupiec and Christoffersen tests, direction table, plots |
-| `run_experiment.py` | Main walk-forward run for one market and one forecaster |
-| `rolling_replay.py` | Adds the rolling-buffer calibrators to prediction files written by the earlier engine (re-seeded buffer only), without retraining; keeps the original as `predictions_reseed.csv`. Files already written by the current engine are left unchanged |
+| `run_experiment.py` | Main walk-forward run for one market and one forecaster; also writes the latest forecast card (`card.txt`) and the forecasts whose outcome is not yet known (`latest_forecasts.csv`) |
+| `rolling_replay.py` | Adds the rolling-buffer calibrators to prediction files written by the earlier engine (re-seeded buffer only), without retraining; keeps the original as `predictions_reseed.csv`. Files already written by the current engine are left unchanged (`--outputs` only rewrites their summaries and plots) |
 | `rerun_check.py` | Compares a fresh walk-forward run with the saved results (`results_extra/rerun_check.md`) |
 | `transfer_experiment.py` | Cross-market transfer of calibration (reuses saved predictions) |
 | `schmitt_baseline.py` | SWC / TWC / RWC baselines (Schmitt, arXiv:2602.03903), tuned on 2013–2015, tested 2016+ |
 | `extra_baselines.py` | Scale-normalised CQR, Winkler interval score, market-level block bootstrap |
-| `run_level_stats.py` | Run-level paired tests of the main experiment (wins, bootstrap interval, Wilcoxon, sign test, widths) |
-| `buffer_diagnostics.py` | Same-regime buffer sizes and fallback rates, rolling vs re-seeded buffer |
+| `run_level_stats.py` | Run-level paired tests of the main experiment (wins, bootstrap interval, one-sided Wilcoxon and sign tests, widths) and how often the direction gate is open |
+| `buffer_diagnostics.py` | Same-regime buffer sizes and fallback rates, and the regime gap by period, rolling vs re-seeded buffer |
 | `backtest_comparison.py` | Paired comparison of the Christoffersen independence statistic (clustering of misses), regime vs global CQR |
 | `run_panel.py`, `evaluate_panel.py` | 23-series panel (3 indices, 10 US and 10 Indian stocks; `--backend gbm`, `garch` or `lstm`) |
 | `panel_bootstrap.py` | Calendar-time block bootstrap over all panel series (keeps cross-sectional dependence) |
@@ -97,9 +97,9 @@ Seeds are fixed (GBM `random_state=0`, PyTorch seed 0 at every fit, GARCH simula
 
 ## Notes
 
-- The calibrator first used a re-seeded buffer (reset at every retraining). The rolling buffer was adopted after those results were known; the paper reports both, and the re-seeded intervals remain in the prediction files (`*_reseed` columns).
+- The calibrator first used a re-seeded buffer (reset at every retraining). The rolling buffer was adopted after those results were known; the paper reports both, and the re-seeded intervals remain in the prediction files (`*_reseed` columns). On the data before the test period alone (2012–2015) the rolling buffer also has the smaller regime gap (`results_extra/buffer_diagnostics.md`).
 - The rolling buffer is better on average but not uniformly: it does worse than the re-seeded buffer for the LSTM, which is fine-tuned at every retraining.
-- Effects are modest: the mean per-regime coverage gap falls by about 0.6–1.8 percentage points against global CQR, depending on forecaster and sample. In the July–December 2026 frozen-model check stratification was farther from nominal than global CQR in 9 of 12 runs. See the paper's limitations section.
+- Effects are modest: against global CQR the mean coverage error falls by about 0.3–1.8 percentage points, depending on forecaster, sample and metric. In the July–December 2026 frozen-model check stratification was farther from nominal than global CQR in 9 of 12 runs. See the paper's limitations section.
 - The panel's stock list is today's large caps, so it is subject to survivorship bias.
 - The July–December 2026 evaluation is a replay on stored data with a frozen model, not a live feed.
 - `live.py` uses the same engine. Saved states from the earlier version are upgraded in place (the rolling buffer is rebuilt from the resolved forecasts stored in the state), and the prediction log is rewritten with the new columns added.

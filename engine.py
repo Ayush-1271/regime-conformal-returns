@@ -424,28 +424,41 @@ class OnlineSystem:
             return ""
         return "Model trust     : " + ", ".join(f"{k} {v:.0%}" for k, v in w.items()) + " (this regime)\n"
 
+    def _calib_text(self, rec):
+        """Which scores calibrated this interval, and how many come from the current regime (latest record only)."""
+        if rec.get("calib_warmup"):
+            return f"{rec['n_calib_regime']} scores of the re-seeded buffer (warm start)", rec["n_calib_regime"]
+        same = sum(1 for b in self.roll if b[0] == rec["vol_regime"])
+        if same >= self.min_n:
+            return f"the {same} same-regime days among the last {len(self.roll)} resolved forecasts", same
+        return f"all of the last {len(self.roll)} resolved forecasts, as only {same} are from this regime", same
+
     def card(self, rec):
         lo, hi = rec["regime_online_lo"], rec["regime_online_hi"]
         p = rec["p_up"]
-        if lo > 0 or hi < 0:
+        if not rec["dir_skill"]:                            # gate closed: no trend call of any kind
+            trend = "NO CALL (no reliable directional edge)"
+        elif lo > 0 or hi < 0:
             trend = "UP (strong: calibrated interval is entirely above 0)" if lo > 0 else "DOWN (strong: calibrated interval is entirely below 0)"
         elif p >= 0.6 or p <= 0.4:
             trend = f"LEAN {'UP' if p > 0.5 else 'DOWN'} (weak: interval still straddles 0)"
         else:
             trend = "NO CALL (no reliable directional edge)"
+        p_s = f"calibrated P(up) = {p:.0%}" if rec["dir_skill"] else f"P(up) = {p:.0%}, base rate of recent resolved forecasts"
         cov, n = self.regime_coverage(rec["vol_regime"])
         cov_s = f"{cov:.0%} over {n} resolved forecasts" if cov is not None else "not enough resolved forecasts yet"
-        thin = rec["n_calib_regime"] < self.min_n * 2
+        calib_s, n_same = self._calib_text(rec)
+        thin = n_same < self.min_n * 2
         warn = ""
         if cov is not None and n >= 50 and cov < (1 - self.alpha) - 0.05:
-            warn = (f"WARNING         : recent coverage ({cov:.0%}) is well below target; "
+            warn = (f"WARNING         : coverage in this regime ({cov:.0%}) is well below target; "
                     f"treat this interval as optimistic\n")
         return (f"=== Forecast card: {rec['date'].date()} (horizon {self.h}d) ===\n"
                 f"Trend call      : {trend}\n"
-                f"Median forecast : {rec['q50']:+.2%}   (calibrated P(up) = {rec['p_up']:.0%})\n"
+                f"Median forecast : {rec['q50']:+.2%}   ({p_s})\n"
                 f"{int((1 - self.alpha) * 100)}% interval     : [{lo:+.2%}, {hi:+.2%}]  (raw model band: [{rec['q10']:+.2%}, {rec['q90']:+.2%}])\n"
                 f"Regime          : {rec['vol_regime']} volatility, {rec['coupling']} cross-market coupling\n"
-                f"Assumptions     : future resembles the last {rec['n_calib_regime']} comparable days (approx. exchangeable within regime);\n"
+                f"Assumptions     : future resembles {calib_s} (approx. exchangeable);\n"
                 f"                  thresholds & model last refit {rec['retrain_date'].date()}\n"
                 f"Track record    : this regime's intervals covered {cov_s} (target {1 - self.alpha:.0%})\n"
                 f"{self._wline(rec)}"

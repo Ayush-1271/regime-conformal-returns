@@ -9,6 +9,7 @@ resolved scores of the current era are appended.
 
     python buffer_diagnostics.py      -> results_extra/buffer_diagnostics.md   (GBM runs; the labels are shared by all forecasters)
 """
+import glob, os
 import numpy as np
 import pandas as pd
 from data_pipeline import build_frame, download, SYMBOLS
@@ -62,5 +63,23 @@ if __name__ == "__main__":
             out.append(f"- {m} {name}: fallback " + ", ".join(f"{r} {fb[r]:.3f}" for r in ("Low", "Med", "High"))
                        + "; median same-regime scores " + ", ".join(f"{r} {med[r]:.0f}" for r in ("Low", "Med", "High")))
         out.append(f"- {m} re-seeded: largest buffer {int(E.buffer.max())} scores")
+    # would the buffer choice have been the same using only data before the test period?
+    out.append("\n# Regime gap (mean |coverage - 0.8| over the three regimes, pp), rolling vs re-seeded buffer, 12 main runs")
+    G = []
+    for f in sorted(glob.glob("results/*/predictions.csv")):
+        A = pd.read_csv(f, parse_dates=["date"]).dropna(subset=["y"])
+        for per, (a, b) in {"2012-2015": ("2012-01-01", "2015-12-31"), "2013-2015": ("2013-01-01", "2015-12-31"),
+                            "2016+": ("2016-01-01", "2100-01-01")}.items():
+            B = A[(A.date >= a) & (A.date <= b)]
+            row = {"run": os.path.basename(os.path.dirname(f)), "period": per}
+            for v in ("regime_online", "regime_online_reseed", "global_online", "global_online_reseed"):
+                cov = B.groupby("vol_regime").apply(lambda g: 1 - ((g.y < g[f"{v}_lo"]) | (g.y > g[f"{v}_hi"])).mean())
+                row[v] = 100 * (cov - 0.8).abs().mean()
+            G.append(row)
+    G = pd.DataFrame(G)
+    for per, g in G.groupby("period", sort=False):
+        out.append(f"- {per}: regime rolling {g.regime_online.mean():.2f}, regime re-seeded {g.regime_online_reseed.mean():.2f}, "
+                   f"global rolling {g.global_online.mean():.2f}, global re-seeded {g.global_online_reseed.mean():.2f}; "
+                   f"rolling better than re-seeded in {int((g.regime_online < g.regime_online_reseed).sum())} of {len(g)} runs")
     open("results_extra/buffer_diagnostics.md", "w").write("\n".join(out) + "\n")
     print("\n".join(out))

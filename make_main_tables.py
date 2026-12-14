@@ -55,7 +55,8 @@ for lab in ["GBM", "GARCH-t", "LSTM", "CNN-Transformer", "Ensemble (GBM+GARCH)",
     for mk in ("IN", "US"):
         r = T3[(T3.Market == mk) & (T3.Model == lab)].iloc[0]
         c += [f2(r["Gap global (pp)"]), f2(r["Gap regime (pp)"]), f2(P[f"{mk}_{key[lab]}"])]
-    rows.append(f"{lab} & " + " & ".join(c) + " \\\\")
+    short = {"GARCH-t": "GARCH-$t$", "Ensemble (GBM+GARCH)": "Ens. (GBM+GARCH)", "Ensemble (4 models)": "Ens. (4 models)"}.get(lab, lab)
+    rows.append(f"{short} & " + " & ".join(c) + " \\\\")
 blocks["tab:model"] = rows
 
 # Table IV: calibrators on the test period (results_baseline)

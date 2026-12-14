@@ -150,7 +150,8 @@ def tables(O, P, D, S, T, B, outdir, K):
     d = D[D.regime == "ALL"].copy()
     t7 = pd.DataFrame({"Market": d["mkt"], "Model": d["model"].map(lambda m: MODELS.get(m, m)),
                        "Accuracy (median sign)": d["acc_always_call"], "Always-up baseline": d["base_rate_up"],
-                       "Brier P(up)": d["brier_p_up"], "Brier constant": d["brier_const"]})
+                       "Brier P(up)": d["brier_p_cal"] if "brier_p_cal" in d else d["brier_p_up"],   # calibrated, before the gate
+                       "Brier P(up) after gate": d["brier_p_up"], "Brier constant": d["brier_const"]})
     save_table(t7.sort_values(["Market", "Model"]), "T7_direction", outdir,
                "Directional skill: no model beats the always-up baseline or the constant-probability Brier score.", "tab:direction")
 

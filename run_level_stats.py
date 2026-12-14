@@ -2,7 +2,7 @@
 run_level_stats.py: run-level comparison of the main experiment (Section V-A, "Run-level analysis").
 For each of the 12 runs: mean over the three regimes of |coverage - 0.8| (engine intervals, whole period).
 Paired differences vs global CQR and ACI: wins, mean, percentile bootstrap over runs (10,000 reps, seed 0),
-one-sided Wilcoxon signed-rank and sign tests; per-market gains; width ratios.
+one-sided Wilcoxon signed-rank and sign tests; per-market gains; width ratios; direction-gate rates.
 
     python run_level_stats.py      -> results_extra/run_level_stats.md
 """
@@ -42,6 +42,20 @@ for b in ("global", "aci"):
 r = D.w_regime / D.w_global
 out.append(f"- width: pooled {D.w_regime.mean():.4f} vs {D.w_global.mean():.4f} (ratio {D.w_regime.mean() / D.w_global.mean():.4f}); "
            f"per-run ratio mean {r.mean():.4f}, max {r.max():.4f}")
+# direction gate (Section III-E): share of days on which the gate is open and on which a trend call is made
+out.append("\n# Direction gate (share of forecast days, per run)")
+G = []
+for f in sorted(glob.glob("results/*_*/predictions.csv")):
+    P = pd.read_csv(f).dropna(subset=["y"])
+    open_ = P.dir_skill.astype(str) == "True"
+    strong = open_ & ((P.regime_online_lo > 0) | (P.regime_online_hi < 0))
+    weak = open_ & ~strong & ((P.p_up >= 0.6) | (P.p_up <= 0.4))
+    G.append({"run": os.path.basename(os.path.dirname(f)), "open": open_.mean(), "call": (strong | weak).mean(), "strong": int(strong.sum())})
+G = pd.DataFrame(G)
+for _, g in G.iterrows():
+    out.append(f"- {g.run}: gate open {100 * g.open:.1f}%, trend call {100 * g.call:.1f}%, strong calls {g.strong}")
+out.append(f"- gate open: max {100 * G.open.max():.1f}%, never open in {int((G.open == 0).sum())} runs; "
+           f"trend call: {100 * G.call.min():.1f}% to {100 * G.call.max():.1f}%; strong calls in total: {int(G.strong.sum())}")
 os.makedirs("results_extra", exist_ok=True)
 open("results_extra/run_level_stats.md", "w").write("\n".join(out) + "\n")
 print("\n".join(out))
